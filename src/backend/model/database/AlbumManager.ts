@@ -15,6 +15,10 @@ import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 const LOG_TAG = '[AlbumManager]';
 
 export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
+  /**
+   * Running background refresh per projection (single-flight).
+   */
+  private readonly refreshing = new Map<string, Promise<void>>();
 
   /**
    * Throws if the album can't be saved: its name is empty or its search query is not valid.
@@ -95,21 +99,55 @@ export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
     this.resetMemoryCache();
   }
 
+  /**
+   * Albums with their last computed cache (count, cover), even if it is outdated.
+   * Any data change invalidates every album, and recomputing hundreds of
+   * saved searches can take tens of seconds on a weak server. So outdated
+   * albums are returned right away and recomputed in the background;
+   * only albums that were never computed are waited for.
+   */
   protected async loadEntities(session: SessionContext): Promise<AlbumBaseEntity[]> {
-    await this.updateAlbums(session);
-    const connection = await SQLConnection.getConnection();
+    let albums = await this.queryAlbums(session);
+    if (albums.every(a => a.cache?.valid)) {
+      return albums;
+    }
+    const refresh = this.refreshInBackground(session);
+    if (albums.some(a => !a.cache)) {
+      await refresh;
+      albums = await this.queryAlbums(session);
+    }
+    return albums;
+  }
 
-    // Return albums with projected cache data
-    const result = await connection
+  /**
+   * Resolves when the background refresh of the given projection (if any) is done.
+   */
+  public async waitForRefresh(session: SessionContext): Promise<void> {
+    await this.refreshing.get(session.user.projectionKey);
+  }
+
+  private refreshInBackground(session: SessionContext): Promise<void> {
+    const key = session.user.projectionKey;
+    let refresh = this.refreshing.get(key);
+    if (!refresh) {
+      refresh = this.updateAlbums(session)
+        .catch(e => Logger.error(LOG_TAG, 'Could not refresh albums', e))
+        .finally(() => this.refreshing.delete(key));
+      this.refreshing.set(key, refresh);
+    }
+    return refresh;
+  }
+
+  private async queryAlbums(session: SessionContext): Promise<AlbumBaseEntity[]> {
+    const connection = await SQLConnection.getConnection();
+    return connection
       .getRepository(AlbumBaseEntity)
       .createQueryBuilder('album')
-      .leftJoin('album.cache', 'cache', 'cache.projectionKey = :pk AND cache.valid = 1', {pk: session.user.projectionKey})
+      .leftJoin('album.cache', 'cache', 'cache.projectionKey = :pk', {pk: session.user.projectionKey})
       .leftJoin('cache.cover', 'cover')
       .leftJoin('cover.directory', 'directory')
       .select(['album', 'cache', 'cover.name', 'directory.name', 'directory.path'])
       .getMany();
-
-    return result;
   }
 
   /**

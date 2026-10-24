@@ -21,6 +21,7 @@ the About page (menu ☰ → About) says that it is a modified version, and its 
 | **Lightbox** | Pull down to close, the photo following the finger (phone gesture); swipe up shares the photo (a JPEG of the preview, without metadata) instead of closing it. |
 | **Back key** | In the gallery, the back key (Android, browser) goes up to the parent folder, like a file manager, also for a folder reached from the timeline, a link or after a reload; it leaves the selection mode first. |
 | **About** | A "Modified version" card for everyone, with the links to this fork; admins also see the branch it was built from (`buildBranch` in the release's `package.json`, `PG2_BUILD_BRANCH` for a detached checkout). |
+| **Albums** | The albums page answers right away with the last computed count and cover of each album, and refreshes the outdated ones in the background (one refresh at a time): after any data change it used to recompute every saved search first, tens of seconds with a few hundred albums on a small server (upstream #1202). |
 | **Faces** | Better portrait of each person: the largest usable face, or the one forced in an optional `person-samples.json` of the database folder (`{"name": "dir/photo.jpg"}`). |
 | **Photos** | Optional memory budget for decoding a photo (`Media.Photo.maxDecodeMemory`): on a 1 GB server, a huge panorama is not decoded instead of taking the server down. |
 | **OIDC** | New setting `Users.oidc.idTokenSignedResponseAlg` to force the ID token algorithm (OpenCloud/LibreGraph Connect advertises RS256 but signs with PS256), upstream #1197. |
