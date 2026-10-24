@@ -225,10 +225,13 @@ export class OIDCAuthService {
       execute.push(oidc.allowInsecureRequests);
     }
     const secret = Config.Users.oidc.clientSecret;
+    // Some providers (e.g.: LibreGraph Connect of OpenCloud/oCIS) advertise RS256 in their discovery document
+    // but sign ID tokens with PS256: the configured algorithm wins over the advertised ones.
+    const alg = Config.Users.oidc.idTokenSignedResponseAlg?.trim();
     return oidc.discovery(
       discoveryUrl,
       Config.Users.oidc.clientId,
-      undefined,
+      alg ? {id_token_signed_response_alg: alg} : undefined,
       secret ? oidc.ClientSecretBasic(secret) : oidc.None(),
       {execute}
     );

@@ -321,6 +321,20 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
   @ConfigProperty({
     type: 'string',
     tags: {
+      name: $localize`ID token signing algorithm`,
+      uiOptional: true,
+      relevant: (c: ServerUserOIDCConfig) => c.enabled,
+      priority: ConfigPriority.underTheHood,
+      uiResetNeeded: {server: true},
+      hint: 'PS256'
+    },
+    description: $localize`Algorithm the provider signs ID tokens with (e.g.: PS256). Leave empty to pick it from the provider's discovery document.`
+  })
+  idTokenSignedResponseAlg: string = '';
+
+  @ConfigProperty({
+    type: 'string',
+    tags: {
       name: $localize`Username claim`,
       relevant: (c: ServerUserOIDCConfig) => c.enabled,
       priority: ConfigPriority.advanced

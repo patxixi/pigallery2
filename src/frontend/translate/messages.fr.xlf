@@ -9071,6 +9071,14 @@
         <source>Max memory to decode a photo</source>
         <target>Mémoire maximale pour décoder une photo</target>
       </trans-unit>
+      <trans-unit id="8756327200752857172" datatype="html">
+        <source>ID token signing algorithm</source>
+        <target>Algorithme de signature du jeton d&apos;identité</target>
+      </trans-unit>
+      <trans-unit id="1025930439017761145" datatype="html">
+        <source>Algorithm the provider signs ID tokens with (e.g.: PS256). Leave empty to pick it from the provider&apos;s discovery document.</source>
+        <target>Algorithme avec lequel le fournisseur signe les jetons d&apos;identité (ex. : PS256). Laisser vide pour le lire dans le document de découverte du fournisseur.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

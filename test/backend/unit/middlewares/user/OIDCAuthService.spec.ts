@@ -101,7 +101,7 @@ describe('OIDCAuthService', () => {
   const ISS = 'https://idp.example.com/application/o/pigallery2/';
   const REDIRECT_URI = 'https://photos.example.com/pgapi/auth/oidc/callback';
   const OIDC_KEYS = ['enabled', 'issuerUrl', 'clientId', 'clientSecret', 'redirectUri', 'scopes', 'usernameClaim',
-    'emailClaim', 'autoCreateUser', 'allowedDomains', 'strictSecurity', 'strictLinkMaxRole'] as const;
+    'emailClaim', 'autoCreateUser', 'allowedDomains', 'strictSecurity', 'strictLinkMaxRole', 'idTokenSignedResponseAlg'] as const;
 
   let provider: FakeProvider;
   let origFetch: typeof fetch;
@@ -316,6 +316,16 @@ describe('OIDCAuthService', () => {
     it('should accept an algorithm the provider advertises instead of RS256', async () => {
       provider.algs = ['PS256'];
       provider.tokenAlg = 'PS256';
+
+      const {user} = await login({sub: 'alice-sub', preferred_username: 'alice'});
+
+      expect(user.name).to.equal('alice');
+    });
+
+    it('should use the configured algorithm even if the provider only advertises RS256', async () => {
+      provider.algs = ['RS256'];
+      provider.tokenAlg = 'PS256';
+      Config.Users.oidc.idTokenSignedResponseAlg = ' PS256 ';
 
       const {user} = await login({sub: 'alice-sub', preferred_username: 'alice'});
 
