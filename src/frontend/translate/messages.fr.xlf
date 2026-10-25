@@ -9067,6 +9067,10 @@
         </context-group>
         <target>Chargement</target>
       </trans-unit>
+      <trans-unit id="3208205344998611893" datatype="html">
+        <source>Max memory to decode a photo</source>
+        <target>Mémoire maximale pour décoder une photo</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>
