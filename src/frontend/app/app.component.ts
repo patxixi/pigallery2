@@ -12,6 +12,8 @@ import {ActionModalComponent} from './ui/extension/action-modal/action-modal.com
 import {ExtensionActionService} from './ui/extension/extension-action.service';
 import {ExtensionModuleService} from './ui/extension/extension-module.service';
 
+import {GalleryBackService} from './ui/gallery/gallery-back.service';
+
 @Component({
     selector: 'app-pi-gallery2',
     template: `
@@ -38,10 +40,13 @@ export class AppComponent implements OnInit {
   // ThemeService applies the theme when it is created
   private themeService = inject(ThemeService);
   private extensionModuleService = inject(ExtensionModuleService);
+  private galleryBack = inject(GalleryBackService);
 
   constructor() {
     // the client modules of extensions: now and whenever the user gets new ones
     this.extensionModuleService.start();
+    // the back key goes up to the parent folder in the gallery
+    this.galleryBack.start();
     // redirects between the login page and the gallery when the user logs in or out
     effect(() => {
       if (!this.shareService.ready()) {
