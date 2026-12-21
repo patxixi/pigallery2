@@ -12,10 +12,11 @@ import {ClientExtensionAction, ClientExtensionGalleryAction} from './extension.s
 import {ExtensionActionHelper} from './extension-action.helper';
 
 /**
- * The action whose popup is open, with what it runs on: one media, or the page of the gallery.
+ * The action whose popup is open, with what it runs on: one media, the selected media, or the page of the gallery.
  */
 export type ExtensionActionModalData =
   { action: ClientExtensionAction, media: MediaDTO } |
+  { action: ClientExtensionAction, selection: MediaDTO[], done: () => void } |
   { action: ClientExtensionGalleryAction, content: UIGallerySectionData };
 
 type FieldValue = string | number | boolean;
@@ -59,12 +60,23 @@ export class ExtensionActionService {
     await this.open({action, content});
   }
 
+  /**
+   * Like {@link click}, for the selection mode: it runs on all the media (those that match the action's `when`, see the caller).
+   * The popup always opens: without a form or an element it asks to confirm, as many media may change at once.
+   * @param done - called once the action succeeded, before its `after`
+   */
+  public async clickSelection(action: ClientExtensionAction, media: MediaDTO[], done: () => void): Promise<void> {
+    if (media.length > 0) {
+      await this.open({action, selection: media, done});
+    }
+  }
+
   private async open(modal: ExtensionActionModalData): Promise<void> {
     const run = modal.action.action;
     if (!run) {
       return;
     }
-    if (run.form || run.element) {
+    if (run.form || run.element || 'selection' in modal) {
       this.error.set(null);
       this.modalData.set(modal);
       return;
@@ -121,12 +133,16 @@ export class ExtensionActionService {
    */
   private async run(modal: ExtensionActionModalData, data: unknown): Promise<void> {
     const action = modal.action;
-    const body: UIActionRequestBody | UIGalleryActionRequestBody = 'media' in modal ? {
-      items: [Utils.concatUrls(modal.media.directory.path, modal.media.directory.name, modal.media.name)],
-      data
-    } : ExtensionActionHelper.galleryRequestBody(modal.content, data);
+    const mediaPath = (m: MediaDTO): string => Utils.concatUrls(m.directory.path, m.directory.name, m.name);
+    const body: UIActionRequestBody | UIGalleryActionRequestBody =
+      'media' in modal ? {items: [mediaPath(modal.media)], data} :
+        'selection' in modal ? {items: modal.selection.map(mediaPath), data} :
+          ExtensionActionHelper.galleryRequestBody(modal.content, data);
     await this.networkService.postJson(ExtensionActionUtils.actionPath(action.extensionId, action.id), body);
     this.notificationService.success($localize`Action completed successfully`);
+    if ('selection' in modal) {
+      modal.done();
+    }
     switch (action.action?.after) {
       case 'reloadContent':
         // the action did succeed, so a failed reload is not its error

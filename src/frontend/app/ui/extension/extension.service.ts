@@ -90,6 +90,8 @@ export class ExtensionService {
   public readonly lightboxActions = this.mediaActionsAt('lightbox');
   /** The actions in the lightbox's info panel. */
   public readonly infoPanelActions = this.mediaActionsAt('infoPanel');
+  /** The actions in the bar of the selection mode, for several media at once. */
+  public readonly selectionActions = this.mediaActionsAt('selection');
   /** The actions in the gallery navbar, in the order of the extensions and their actions. */
   public readonly galleryNavbarActions = computed((): ClientExtensionGalleryAction[] =>
     this.configs().flatMap(c => c.actions

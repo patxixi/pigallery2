@@ -133,17 +133,19 @@ export class ActionModalComponent {
 
   readonly texts = computed((): {
     header: string, body: string, submitLabel: string,
-    /** What the action runs on: a media or a folder by its name; null on a search (the page above shows it). */
-    subject: { kind: 'media' | 'folder', name: string } | null
+    /** What the action runs on: a media or a folder by its name, the number of selected media; null on a search (the page above shows it). */
+    subject: { kind: 'media' | 'folder' | 'selection', name: string } | null
   } | null => {
     const modal = this.modal();
     if (!modal) {
       return null;
     }
     const form = modal.action.action?.form;
-    let subject: { kind: 'media' | 'folder', name: string } | null = null;
+    let subject: { kind: 'media' | 'folder' | 'selection', name: string } | null = null;
     if ('media' in modal) {
       subject = {kind: 'media', name: modal.media.name};
+    } else if ('selection' in modal) {
+      subject = {kind: 'selection', name: String(modal.selection.length)};
     } else if (modal.content.directory !== null) {
       subject = {kind: 'folder', name: modal.content.directory.split('/').pop() || $localize`Home`};
     }
@@ -172,7 +174,8 @@ export class ActionModalComponent {
     return {
       extensionId: modal.action.extensionId,
       module,
-      environment: 'media' in modal ? {...run, items: [modal.media]} : {...run, content: modal.content}
+      environment: 'media' in modal ? {...run, items: [modal.media]} :
+        'selection' in modal ? {...run, items: modal.selection} : {...run, content: modal.content}
     };
   });
 
@@ -184,7 +187,9 @@ export class ActionModalComponent {
 
   readonly metadataFields = computed((): MetadataFieldRow[] => {
     const fields: FormFields = this.formData().fields ?? {};
-    return (this.modal()?.action.action?.form?.fields ?? []).map((id): MetadataFieldRow => {
+    const modal = this.modal();
+    // the fields are the metadata of one media: a selection has none to show
+    return (modal && 'media' in modal ? modal.action.action?.form?.fields ?? [] : []).map((id): MetadataFieldRow => {
       const label = this.fieldLabels[id] || id;
       if (ActionModalComponent.isObjectField(id)) {
         return {

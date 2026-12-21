@@ -280,6 +280,58 @@ describe('ActionModalComponent', () => {
     expect(notification.error).toHaveBeenCalledWith(expect.stringContaining('Nope'));
   });
 
+  describe('selection', () => {
+    const other = {...media, name: 'b.jpg', directory: {name: 'sea', path: '2025/'}} as unknown as MediaDTO;
+
+    it('should open the form once for all the media, without the metadata fields, and post all of them', async () => {
+      const done = vi.fn();
+      await service.clickSelection(action('note', {fields: ['caption', 'keywords'], customFields: noteForm.customFields}), [media, other], done);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(el().querySelector('.media-info')!.textContent).toContain('2 media');
+      // the fields are the metadata of one media
+      expect(el().querySelector('#action-field-caption')).toBeNull();
+      await type('#action-custom-note', 'hello');
+      await submit();
+
+      expect(network.postJson).toHaveBeenCalledWith('/extension/ext/ui/action/note', {
+        items: ['2024/trip/Árvíztűrő.jpg', '2025/sea/b.jpg'],
+        data: {customFields: {note: 'hello'}}
+      });
+      expect(done).toHaveBeenCalledTimes(1);
+      expect(el().querySelector('.modal')).toBeNull();
+    });
+
+    it('should ask to confirm an action without a form, and not call back on an error or a cancel', async () => {
+      const done = vi.fn();
+      const a: ClientExtensionAction = {...action('direct', {}), action: {after: 'none'}};
+      await service.clickSelection(a, [media, other], done);
+      fixture.detectChanges();
+      expect(network.postJson).not.toHaveBeenCalled();
+      expect(el().querySelector('.media-info')!.textContent).toContain('2 media');
+
+      network.postJson.mockRejectedValueOnce(new Error('Nope'));
+      await submit();
+      expect(done).not.toHaveBeenCalled();
+      expect(el().querySelector('.alert-danger')!.textContent).toContain('Nope');
+
+      service.close();
+      expect(done).not.toHaveBeenCalled();
+      // nothing selected: nothing opens
+      await service.clickSelection(a, [], done);
+      expect(service.modal()).toBeNull();
+    });
+
+    it('should give an element all the media', async () => {
+      await service.clickSelection({...action('tags', {}), action: {element: 'client/tags.js', after: 'none'}}, [media, other], vi.fn());
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(ModalTestPopup.last!.ui.items).toEqual([media, other]);
+    });
+  });
+
   describe('element popup', () => {
     const elementAction: ClientExtensionAction = {
       extensionId: 'ext', id: 'tags', label: 'Edit tags', svgIcon: {items: ''}, target: 'media', placements: {mediaTile: {}},

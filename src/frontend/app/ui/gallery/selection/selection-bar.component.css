@@ -1,0 +1,35 @@
+.selection-bar {
+  position: fixed;
+  left: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  max-width: calc(100vw - 24px);
+  z-index: 1040;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(33, 37, 41, 0.92);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* Touch screens start the selection with a long press on a tile (drag-select.ts):
+   no Select button over the photos. A mouse has no long press: the button stays. */
+@media (hover: none) and (pointer: coarse) {
+  .selection-bar.idle {
+    display: none;
+  }
+}
+
+.count {
+  font-size: 0.9rem;
+}
+
+.action-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}

@@ -144,6 +144,7 @@ export type UIActionTarget = 'media' | 'gallery';
  * | `mediaTile` | an icon on the photo's tile in the grid                                     | the media of the tile                     |
  * | `lightbox`  | an icon in the top bar of the lightbox (the full-size view), or an item in its ☰ menu | the media shown, again on next / previous |
  * | `infoPanel` | a button with icon and label in the lightbox's info panel: at its top, or after one of its rows | the media shown, again on next / previous |
+ * | `selection` | a button with icon and label in the bar of the selection mode (several photos selected in the grid or the timeline) | each selected media: the action runs on those that match |
  *
  * E.g. `{mediaTile: {show: 'always'}, lightbox: {}}`: always on the tiles, and in the lightbox (in its menu on a phone).
  * The same action may be in several places: one handler and one route serve all of them.
@@ -153,6 +154,7 @@ export interface UIActionPlacements {
   mediaTile?: UIMediaTilePlacement;
   lightbox?: UILightboxPlacement;
   infoPanel?: UIInfoPanelPlacement;
+  selection?: UISelectionPlacement;
 }
 
 export interface UIMediaTilePlacement {
@@ -188,6 +190,17 @@ export interface UIInfoPanelPlacement {
    */
   after?: UIInfoPanelRow;
 }
+
+/**
+ * The bar of the selection mode: a long press on a tile (or its Select button with a mouse) selects photos and videos,
+ * the button then runs the action on all of them in one request, see {@link UIActionRequestBody}.
+ * - It needs `action`: an indicator has nothing to show there.
+ * - Its popup opens once for the whole selection; a form shows its `customFields` but not its `fields` (the metadata of one media),
+ *   so the handler gets no `data.fields` from there. The element of `action.element` gets all the media in `items`.
+ * - Only the selected media that match `when` are sent; the button is disabled if none does.
+ * No options yet: `{}`.
+ */
+export type UISelectionPlacement = Record<string, never>;
 
 /** A place a button of a media action can be in: a key of {@link UIActionPlacements}. */
 export type UIActionPlacement = keyof UIActionPlacements;
@@ -929,7 +942,7 @@ interface UIActionElementEnvironmentBase<D> extends ExtensionElementEnvironment 
  * @typeParam D - what the element submits; the handler gets it as `data`
  */
 export interface UIActionElementEnvironment<D = unknown> extends UIActionElementEnvironmentBase<D> {
-  /** The media the action runs on. Always a list: one item from a media tile, the lightbox or the info panel. */
+  /** The media the action runs on. Always a list: one item from a media tile, the lightbox or the info panel, all the selected ones from the selection mode. */
   items: MediaDTO[];
 }
 
@@ -952,7 +965,7 @@ export interface UIActionRequestBody {
   /**
    * The paths of the media to run the action on, relative to the media folder (e.g. '2024/trip/lake.jpg').
    * A list, so the same route serves every place a button can be: a media tile, the lightbox and the info panel send one item,
-   * a later placement for several selected photos sends all of them in one request.
+   * the bar of the selection mode (`selection`) sends all the selected media that match the action's `when` in one request.
    * The server checks them as a whole (the request fails if the user may not see one of them),
    * then calls the handler once per item.
    */

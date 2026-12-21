@@ -125,7 +125,9 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     }));
     ext.ui.addAction(action('for-admins', {
       // a later version's placement is dropped, the others stay
-      placements: {mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar', bigScreen: 'menu'}, folder: {}, infoPanel: {after: 'camera'}} as UIMediaAction['placements'],
+      placements: {
+        mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar', bigScreen: 'menu'}, folder: {}, infoPanel: {after: 'camera'}, selection: {}
+      } as UIMediaAction['placements'],
       when: {minRole: UserRoles.Admin},
       action: {handler: ({media}) => actionCalls.push(media.name)}
     }));
@@ -592,9 +594,11 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       } as UIActionDTO);
     });
 
-    it('should send the lightbox and info panel placements, and drop the unknown ones with a warning', async () => {
+    it('should send the lightbox, info panel and selection placements, and drop the unknown ones with a warning', async () => {
       const forAdmins = (await uiConfig(agents[admin.name])).find(c => c.extensionId === 'route-test')!.actions.find(a => a.id === 'for-admins')!;
-      expect(forAdmins.placements).to.deep.equal({mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar', bigScreen: 'menu'}, infoPanel: {after: 'camera'}});
+      expect(forAdmins.placements).to.deep.equal({
+        mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar', bigScreen: 'menu'}, infoPanel: {after: 'camera'}, selection: {}
+      });
       expect(extWarnings.filter(w => w.includes('for-admins'))).to.deep.equal(
         ['Action for-admins: skipping the placements this version doesn\'t know: folder']);
       // one route for every placement
@@ -628,6 +632,8 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         [action('bad-small-screen', {placements: {lightbox: {smallScreen: 'hidden' as 'menu'}}}), 'placements.lightbox.smallScreen'],
         [action('bad-big-screen', {placements: {lightbox: {bigScreen: 'hidden' as 'menu'}}}), 'placements.lightbox.bigScreen'],
         [action('bad-row', {placements: {infoPanel: {after: 'lens' as 'camera'}}}), 'placements.infoPanel.after must be one of title, folder'],
+        [action('bad-selection', {placements: {selection: true as unknown as Record<string, never>}}), 'placements.selection must be an object'],
+        [action('selection-indicator', {placements: {mediaTile: {}, selection: {}}}), 'placements.selection needs action'],
         [action('old-visible', {alwaysVisible: true} as Partial<UIMediaAction>), 'alwaysVisible was replaced'],
         [action('bad-role', {when: {minRole: 42 as UserRoles}}), 'when.minRole'],
         [action('bad-media', {when: {media: 'image' as 'photo'}}), 'when.media'],

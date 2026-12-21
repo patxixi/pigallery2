@@ -50,7 +50,7 @@ module.exports.init = async (extension) => {
 ```
 
 Load it with the reload button (↻) next to the extension on the admin page, or restart the app.
-The app logs why it skipped anything you got wrong, e.g. `Skipping action hello: placements must be an object with at least one of mediaTile, lightbox, infoPanel, e.g. {mediaTile: {}}`.
+The app logs why it skipped anything you got wrong, e.g. `Skipping action hello: placements must be an object with at least one of mediaTile, lightbox, infoPanel, selection, e.g. {mediaTile: {}}`.
 
 ## Project setup
 
@@ -233,6 +233,7 @@ One handler and one route serve all of them.
 | `mediaTile` | An icon on the tile in the grid. | `show`: `'hover'` (default) only while the mouse is over the tile, so not on phones; `'always'` all the time, e.g. a badge. | The media of the tile. |
 | `lightbox` | An icon in the top bar of the lightbox, or an item with icon and label in its ☰ menu. | `smallScreen`: on small screens (below 768px, e.g. phones), `'menu'` (default) or `'topBar'`. `bigScreen`: on bigger ones, `'topBar'` (default) or `'menu'`. | The media shown, again on next and previous. |
 | `infoPanel` | A button with icon and label in the lightbox's info panel (key `i`): at its top, or after one of its rows. | `after`: the row it comes after, e.g. `'keywords'` for a button that edits them; default: at the top. The rows from top to bottom: `title`, `folder` (only on a search), `file`, `livePhoto`, `date`, `video`, `camera`, `rating`, `keywords` (and faces), `location`, `map`. A media without that row (e.g. no camera data) shows the button after the closest row above it. | The media shown, again on next and previous. |
+| `selection` | A button with icon and label in the bar of the selection mode: a long press on a tile in the grid or the timeline (the Select button with a mouse) selects several photos and videos. | None yet: `{}`. | Each selected media: the button sends only those that match, in one request, and is disabled if none does. |
 
 E.g. `{mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar'}}` is a badge that never hides.
 
@@ -241,6 +242,12 @@ While a popup is open in the lightbox, the slideshow pauses; it goes on when the
 
 `after: 'reloadContent'` with the lightbox open: it stays on the same media and shows its new data (and buttons).
 If the media is not in the content anymore, it shows the next one (the last one, if it was the last); if nothing is left, it closes.
+
+From the selection bar, one click runs the action on all the selected media: the handler is called once per media, as from the other places,
+and `invalidateDirectory` and `after` work the same. The popup opens once for the whole selection, even without `form` or `element`
+(it then asks to confirm, with the number of media). A form shows its `customFields` but not its `fields` (they are the metadata of one media),
+so the handler gets no `data.fields` from there. An element gets all the media in `environment.items`.
+The selection bar needs `action`: an indicator can't be put there.
 
 ### When a button shows: `when`
 
@@ -463,7 +470,7 @@ It has the same `id`, `label`, `svgIcon`, indicator, popup (`form` or `element`)
 
 | | Media action | Gallery action |
 |---|---|---|
-| `placements` | `mediaTile`, `lightbox`, `infoPanel` | `galleryNavbar`, with `views`: the pages it shows on, `'root'` (the start page), `'folder'` and `'search'`; default: all of them. |
+| `placements` | `mediaTile`, `lightbox`, `infoPanel`, `selection` | `galleryNavbar`, with `views`: the pages it shows on, `'root'` (the start page), `'folder'` and `'search'`; default: all of them. |
 | `when` | `minRole`, `media`, `metadata`, `fileExtensions` | Only `minRole` (default: `User`, or `LimitedGuest` for an indicator). |
 | `form` | `fields` and `customFields` | Only `customFields`: `fields` are the metadata of one media. |
 | The handler gets | `MediaActionArgs`, once per media | `GalleryActionArgs`, once per click |

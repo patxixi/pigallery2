@@ -14,7 +14,7 @@ import {UIAction, UIGalleryAction, UIMediaAction} from '../../IExtension';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
 import {GALLERY_VIEWS, isOptional, isString, UIValidation} from './UIValidation';
 
-const PLACEMENTS: UIActionPlacement[] = ['mediaTile', 'lightbox', 'infoPanel'];
+const PLACEMENTS: UIActionPlacement[] = ['mediaTile', 'lightbox', 'infoPanel', 'selection'];
 const GALLERY_PLACEMENTS: UIGalleryActionPlacement[] = ['galleryNavbar'];
 const TARGETS: UIActionTarget[] = ['media', 'gallery'];
 const AFTER: UIActionAfter[] = ['none', 'reloadContent', 'reloadSite'];
@@ -65,6 +65,9 @@ export class UIActionValidation {
     }
     if (placements.infoPanel) {
       known.infoPanel = {after: placements.infoPanel.after};
+    }
+    if (placements.selection) {
+      known.selection = {};
     }
     return known;
   }
@@ -153,6 +156,9 @@ export class UIActionValidation {
       if (!isOptional(placements.lightbox?.[size], s => s === 'menu' || s === 'topBar')) {
         return `placements.lightbox.${size} must be 'menu' or 'topBar'`;
       }
+    }
+    if (placements.selection && action.action === undefined) {
+      return 'placements.selection needs action: an indicator has nothing to show in the selection bar';
     }
     return null;
   }

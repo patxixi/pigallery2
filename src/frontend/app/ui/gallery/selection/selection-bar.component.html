@@ -1,0 +1,40 @@
+@if (canSelect()) {
+  <div class="selection-bar" [class.idle]="!selection.active()" role="toolbar" aria-label="Selection" i18n-aria-label>
+    @if (!selection.active()) {
+      <button type="button" class="btn btn-sm btn-secondary" (click)="start()">
+        <ng-icon name="ionSquareOutline" class="me-1" /><span i18n>Select</span>
+      </button>
+    } @else {
+      <button type="button" class="btn btn-sm btn-secondary" (click)="cancel()" title="Cancel" i18n-title aria-label="Cancel" i18n-aria-label>
+        <ng-icon name="ionCloseOutline" />
+      </button>
+      <span class="count" aria-live="polite">
+        @if (share.progress(); as progress) {
+          {{ progress }}
+        } @else {
+          <ng-container i18n>{{ selection.count() }} selected</ng-container>
+        }
+      </span>
+      @if (canSelectAll()) {
+        <button type="button" class="btn btn-sm btn-secondary" (click)="selectAll()" i18n>All</button>
+      }
+      <button type="button" class="btn btn-sm btn-secondary" (click)="onShare()"
+        [disabled]="photoCount() === 0 || share.progress() !== null">
+        <ng-icon name="ionShareSocialOutline" class="me-1" />
+        @if (share.ready(); as files) {
+          <span i18n>Send {{ files.length }}</span>
+        } @else {
+          <span i18n>Share</span>
+        }
+      </button>
+      @for (row of actions(); track row.key) {
+        <button type="button" class="btn btn-sm btn-secondary"
+          [title]="row.action.label"
+          [disabled]="row.media.length === 0 || share.progress() !== null"
+          (click)="runAction(row)">
+          <app-extension-action-icon class="action-icon me-1" [svgIcon]="row.action.svgIcon" />{{ row.action.label }}
+        </button>
+      }
+    }
+  </div>
+}

@@ -227,3 +227,25 @@ a {
 .info a:hover {
   text-decoration: underline;
 }
+
+.photo-container.selected {
+  outline: 4px solid var(--bs-primary, #1c7ed6);
+  outline-offset: -4px;
+}
+
+.photo-container.selected img {
+  transform: scale(0.92);
+  transition: transform 0.1s;
+}
+
+.selected-check {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 5;
+  font-size: 26px;
+  color: var(--bs-primary, #1c7ed6);
+  background: #fff;
+  border-radius: 50%;
+  pointer-events: none;
+}

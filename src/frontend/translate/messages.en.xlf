@@ -9087,6 +9087,38 @@
         <source>No photos yet.</source>
         <target>No photos yet.</target>
       </trans-unit>
+      <trans-unit id="3167052843171249225" datatype="html">
+        <source>Selection: <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.subject.name }}"/> media<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></source>
+        <target>Selection: <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.subject.name }}"/> media<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></target>
+      </trans-unit>
+      <trans-unit id="3457343379916157948" datatype="html">
+        <source>Send <x id="INTERPOLATION" equiv-text="{{ files.length }}"/></source>
+        <target>Send <x id="INTERPOLATION" equiv-text="{{ files.length }}"/></target>
+      </trans-unit>
+      <trans-unit id="3797570084942068182" datatype="html">
+        <source>Select</source>
+        <target>Select</target>
+      </trans-unit>
+      <trans-unit id="389130135406909605" datatype="html">
+        <source><x id="COUNT" equiv-text="videos"/> video(s) not shared: their location can&apos;t be removed here. Use a sharing link for videos.</source>
+        <target><x id="COUNT" equiv-text="videos"/> video(s) not shared: their location can&apos;t be removed here. Use a sharing link for videos.</target>
+      </trans-unit>
+      <trans-unit id="5147450262862379569" datatype="html">
+        <source>Download failed: <x id="message" equiv-text="errorMessage(e)"/></source>
+        <target>Download failed: <x id="message" equiv-text="errorMessage(e)"/></target>
+      </trans-unit>
+      <trans-unit id="7135702134770124349" datatype="html">
+        <source>Selection</source>
+        <target>Selection</target>
+      </trans-unit>
+      <trans-unit id="7640416587392187464" datatype="html">
+        <source><x id="INTERPOLATION" equiv-text="{{ selection.count() }}"/> selected</source>
+        <target><x id="INTERPOLATION" equiv-text="{{ selection.count() }}"/> selected</target>
+      </trans-unit>
+      <trans-unit id="8939352924121494899" datatype="html">
+        <source>Sharing failed: <x id="message" equiv-text="errorMessage(e)"/></source>
+        <target>Sharing failed: <x id="message" equiv-text="errorMessage(e)"/></target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

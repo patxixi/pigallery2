@@ -18,6 +18,7 @@ import {PiTitleService} from '../../model/pi-title.service';
 import {filterGPXFiles, GPXFilesFilterPipe} from '../../pipes/GPXFilesFilterPipe';
 import {filterMDFiles} from '../../pipes/MDFilesFilterPipe';
 import {ContentLoaderService} from './contentLoader.service';
+import {SelectionBarComponent} from './selection/selection-bar.component';
 import {GalleryLightboxComponent} from './lightbox/lightbox.gallery.component';
 import {FrameComponent} from '../frame/frame.component';
 
@@ -68,7 +69,8 @@ import {GallerySectionsComponent} from '../extension/gallery-sections/gallery-se
     EmptyStateComponent,
     NgIconComponent,
     SpinnerComponent,
-    GallerySectionsComponent
+    GallerySectionsComponent,
+    SelectionBarComponent
 ]
 })
 export class GalleryComponent implements OnInit, OnDestroy {
@@ -113,6 +115,8 @@ export class GalleryComponent implements OnInit, OnDestroy {
   public readonly media = computed((): MediaDTO[] =>
     this.directoryContent()?.mediaGroups.flatMap((mediaGroup) => mediaGroup.media) ?? []
   );
+  // what the selection mode can select: the media of the grid, in its order
+  public readonly selectableMedia = (): MediaDTO[] => this.media();
   public readonly isMediaWithLocation = computed((): boolean =>
     this.media().some((m) => !!m.metadata?.positionData?.GPSData?.longitude)
   );

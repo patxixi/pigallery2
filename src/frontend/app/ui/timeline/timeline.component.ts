@@ -26,9 +26,13 @@ import {SearchQueryDTO, SearchQueryTypes, TextSearch} from '../../../../common/e
 import {SearchQueryUtils} from '../../../../common/SearchQueryUtils';
 import {SearchQueryParserService} from '../gallery/search/search-query-parser.service';
 import {Utils} from '../../../../common/Utils';
+import {UIActionAfter} from '../../../../common/entities/extension/IClientUIConfig';
+import {SelectionBarComponent} from '../gallery/selection/selection-bar.component';
+import {SelectionService} from '../gallery/selection/selection.service';
 
 interface Tile {
   media: MediaDTO;
+  path: string;      // relative to the media folder: the selection mode knows the tile by it
   src: string;
   video: boolean;
 }
@@ -72,10 +76,11 @@ interface YearMark {
   },
   templateUrl: './timeline.component.html',
   styleUrl: './timeline.component.css',
-  imports: [FrameComponent, NgIconComponent, RouterLink],
+  imports: [FrameComponent, NgIconComponent, RouterLink, SelectionBarComponent],
 })
 export class TimelineComponent implements OnInit, OnDestroy {
   private timelineService = inject(TimelineService);
+  readonly selection = inject(SelectionService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private piTitleService = inject(PiTitleService);
@@ -428,6 +433,7 @@ export class TimelineComponent implements OnInit, OnDestroy {
       }
       byDay.get(key)!.push({
         media: md,
+        path: SelectionService.path(md),
         src: this.thumbnail(md),
         video: MediaDTOUtils.isVideo(md),
       });
@@ -437,6 +443,20 @@ export class TimelineComponent implements OnInit, OnDestroy {
     m.loaded = true;
     // a new list renders the filled month
     this.visibleMonths.update(v => [...v]);
+  }
+
+  /** What the selection mode can select: the media of the loaded months, in their order. */
+  public readonly selectableMedia = (): MediaDTO[] =>
+    this.months.flatMap(m => m.days.flatMap(d => d.tiles?.map(t => t.media) ?? []));
+
+  /** An action ran on the selection: show its changes, at the same place. */
+  public onSelectionChanged(after: UIActionAfter): void {
+    if (after !== 'reloadContent') {
+      return;
+    }
+    this.timelineService.setScrollY(PageHelper.ScrollY, this.filter());
+    this.restoreScroll = true;
+    this.show(this.filter()).catch(console.error);
   }
 
   /** Smallest thumbnail covering the square tile (cropped by CSS). */
@@ -463,6 +483,10 @@ export class TimelineComponent implements OnInit, OnDestroy {
    */
   public open(m: MonthBlock, tile: Tile, event?: MouseEvent): void {
     const media = tile.media;
+    if (this.selection.active()) {
+      this.selection.toggle(media); // with the keyboard: a tap is handled by the selection itself
+      return;
+    }
     const filter = this.filter();
     this.timelineService.setScrollY(PageHelper.ScrollY, filter);
     if (event?.currentTarget) {

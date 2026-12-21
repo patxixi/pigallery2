@@ -23,6 +23,7 @@ import {MediaContentComponent} from '../../../extension/media-content/media-cont
 import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
 import {QueryService} from '../../../../model/query.service';
 import {ScrollRestorationService} from '../../../../model/scroll-restoration.service';
+import {SelectionService} from '../../selection/selection.service';
 
 @Component({
   selector: 'app-gallery-grid-photo',
@@ -46,6 +47,7 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
   private elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private queryService = inject(QueryService);
   private scrollRestoration = inject(ScrollRestorationService);
+  readonly selection = inject(SelectionService);
 
   readonly gridMedia = input.required<GridMedia>();
   // the grid rendered this photo already (e.g. it was scrolled out and back): it shows up at once, without fading in again
@@ -67,6 +69,9 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
 
   // the query params of the link to this media in the lightbox
   readonly lightboxLink = computed(() => this.queryService.getLightboxLink(this.gridMedia().media));
+  // the selection mode finds the tile by the path of its media, see DragSelect
+  readonly selectionPath = computed((): string => SelectionService.path(this.gridMedia().media));
+  readonly selected = computed((): boolean => this.selection.active() && this.selection.hasPath(this.selectionPath()));
   readonly isVideo = computed((): boolean => this.gridMedia().isVideo());
   readonly isLivePhoto = computed((): boolean => this.gridMedia().isLivePhoto());
   readonly hasPositionData = computed((): boolean => this.gridMedia().hasPositionData());

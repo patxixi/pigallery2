@@ -76,7 +76,7 @@ What it does, line by line:
 
 !!! note "Nothing shows up?"
     Look at the app's log (`docker logs pigallery2`). The app writes there why it skipped something,
-    e.g. `Skipping action mark-favourite: placements must be an object with at least one of mediaTile, lightbox, infoPanel, e.g. {mediaTile: {}}`, and every error of your code.
+    e.g. `Skipping action mark-favourite: placements must be an object with at least one of mediaTile, lightbox, infoPanel, selection, e.g. {mediaTile: {}}`, and every error of your code.
 
 ## Step 4: show which photos are favourites
 

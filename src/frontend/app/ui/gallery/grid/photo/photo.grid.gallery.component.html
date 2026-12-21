@@ -1,6 +1,10 @@
 <div #photoContainer class="photo-container rounded"
+  [attr.data-selection]="selectionPath()" [class.selected]="selected()"
   (mouseenter)="mouseOver()" (mouseleave)="mouseOut()"
   (focusin)="mouseOver()" (focusout)="mouseOut()">
+  @if (selected()) {
+    <ng-icon class="selected-check" name="ionCheckmarkCircle" aria-hidden="true" />
+  }
 
 
   <!-- a link to the lightbox: Tab reaches the photo and Enter opens it, also in a new tab -->
@@ -41,7 +45,7 @@
   }
 
   <!-- the actions of extensions -->
-  @if (extensionActions().length > 0) {
+  @if (extensionActions().length > 0 && !selection.active()) {
     <div class="media-buttons">
       @for (row of extensionActions(); track row.key) {
         @if (row.clickable) {
