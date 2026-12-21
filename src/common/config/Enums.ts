@@ -94,5 +94,5 @@ export enum LightBoxTitleTexts {
 }
 
 export enum NavigationLinkTypes {
-  gallery = 1, faces, albums, search, url, extensionPage
+  gallery = 1, faces, albums, search, url, extensionPage, timeline
 }

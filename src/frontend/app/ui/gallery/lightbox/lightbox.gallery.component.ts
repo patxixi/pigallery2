@@ -21,6 +21,7 @@ import {NotificationService} from '../../../model/notification.service';
 
 import {NgIconComponent} from '@ng-icons/core';
 import {InfoPanelLightboxComponent} from './infopanel/info-panel.lightbox.gallery.component';
+import {LightboxOpening} from '../../timeline/lightbox-opening';
 import {LightboxService} from './lightbox.service';
 import {ReloadAfterUpgradeComponent} from '../../../model/lazy-loading';
 import {Location} from '@angular/common';
@@ -449,7 +450,11 @@ export class GalleryLightboxComponent implements OnDestroy {
     const openCloseId = ++this.openCloseId;
     this.status.set(LightboxStates.Opening);
     this.animating.set(true);
-    this.animatePhoto(rect, this.calcLightBoxPhotoDimension(gridMedia.media))
+    // Opened from the timeline: its tile already grew to full screen above (LightboxOpening),
+    // the lightbox opens in place under it.
+    const fromTimeline = LightboxOpening.active;
+    const photoDimension = this.calcLightBoxPhotoDimension(gridMedia.media);
+    this.animatePhoto(fromTimeline ? photoDimension : rect, photoDimension)
       .addEventListener('finish', (): void => {
         if (openCloseId !== this.openCloseId) {
           return;
@@ -457,12 +462,15 @@ export class GalleryLightboxComponent implements OnDestroy {
         this.animating.set(false);
         this.status.set(LightboxStates.Open);
       });
-    this.animateLightbox({...rect, top: rect.top - PageHelper.ScrollY}, this.fullFrame());
+    this.animateLightbox(fromTimeline ? this.fullFrame() : {...rect, top: rect.top - PageHelper.ScrollY}, this.fullFrame());
 
     // disable scroll
     this.overlayService.showOverlay('lightbox');
     this.blackCanvasOpacity.set(1.0);
     this.setActivePhoto(gridMedia);
+    if (fromTimeline) {
+      LightboxOpening.done(this.lightboxElement().nativeElement).catch(console.error);
+    }
   }
 
   /**

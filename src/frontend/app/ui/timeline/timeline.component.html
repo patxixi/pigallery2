@@ -1,0 +1,71 @@
+<app-frame [showSearch]="authService.canSearch()" searchTarget="timeline">
+  <div body class="timeline-body">
+    @if (filter()) {
+      <div class="timeline-filter">
+        <ng-icon [name]="filterIsPerson() ? 'ionPersonOutline' : 'ionSearchOutline'" />
+        <span class="filter-name">{{ filterLabel() }}</span>
+        @if (!loading()) {
+          <span class="text-secondary">· {{ totalCount() }} <ng-container i18n>photos</ng-container></span>
+        }
+        <a class="filter-close btn btn-sm btn-outline-secondary" [routerLink]="['/timeline']"
+           title="Whole timeline" i18n-title>✕</a>
+      </div>
+    }
+    @if (loading()) {
+      <div class="timeline-msg text-secondary" i18n>Loading…</div>
+    }
+    @if (error(); as message) {
+      <div class="timeline-msg text-danger">{{ message }}</div>
+    }
+    @if (empty()) {
+      <div class="timeline-msg text-secondary" i18n>No photos yet.</div>
+    }
+
+    <div #container class="timeline" [style.height.px]="totalHeight()">
+      @for (m of visibleMonths(); track m.month) {
+        <section class="month" [style.top.px]="m.top" [style.height.px]="m.height">
+          <h2 class="month-header">{{ m.label }}</h2>
+          @for (d of m.days; track d.day) {
+            <div class="day" [style.height.px]="d.height">
+              @if (dayVisible(m, d)) {
+                <h3 class="day-header">{{ d.label }}</h3>
+                <div class="tiles"
+                     [style.grid-template-columns]="'repeat(' + columns() + ', ' + tileSize() + 'px)'"
+                     [style.grid-auto-rows.px]="tileSize()">
+                  @for (t of d.tiles; track t.media.id) {
+                    <a class="tile" role="button" tabindex="0"
+                       [attr.title]="t.media.name" (click)="open(m, t, $event)" (keydown.enter)="open(m, t)">
+                      <img [src]="t.src" loading="lazy" decoding="async" alt="">
+                      @if (t.video) {
+                        <ng-icon class="video" name="ionVideocamOutline" />
+                      }
+                    </a>
+                  }
+                  @for (p of placeholders(d); track p) {
+                    <div class="tile placeholder"></div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </section>
+      }
+    </div>
+
+    <div class="scrubber" [class.d-none]="!showScrubber()"
+         [class.active]="scrubberActive() || dragging()" [class.dragging]="dragging()">
+      <div #track class="track"
+           (pointerdown)="onTrackDown($event)"
+           (pointermove)="onTrackMove($event)"
+           (pointerup)="onTrackUp($event)"
+           (pointercancel)="onTrackUp($event)">
+        @for (y of years(); track y.year) {
+          <span class="year" [style.top.px]="y.y">{{ y.year }}</span>
+        }
+        <div class="handle" [style.top.px]="handleY()">
+          <span class="bubble">{{ bubble() }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</app-frame>

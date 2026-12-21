@@ -79,6 +79,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'timeline',
+    loadComponent: () => import('./ui/timeline/timeline.component').then(m => m.TimelineComponent),
+    data: {preload: true},
+    canActivate: [authGuard],
+  },
+  {
     path: 'faces',
     loadComponent: () => import('./ui/faces/faces.component').then(m => m.FacesComponent),
     data: {preload: true},

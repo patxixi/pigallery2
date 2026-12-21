@@ -75,6 +75,8 @@ export class FrameComponent {
   uploadService = inject(UploaderService);
 
   readonly showSearch = input(false);
+  // where a search leads: the search results page, or the timeline filtered by it
+  readonly searchTarget = input<'search' | 'timeline'>('search');
   readonly showShare = input(false);
   public readonly user = this.authService.user;
   public readonly isAdmin = this.authService.isAdmin;
@@ -111,6 +113,11 @@ export class FrameComponent {
     this.authService.isAuthorized(UserRoles.User)
   );
 
+  // sharing links (LimitedGuest) only see what was shared: no timeline
+  public readonly isTimelineAvailable = computed((): boolean =>
+    this.authService.isAuthorized(UserRoles.Guest)
+  );
+
   public readonly isCustomLinksAvailable = computed((): boolean =>
     this.authService.isAuthorized(UserRoles.User)
   );
@@ -131,6 +138,8 @@ export class FrameComponent {
           return {link, active: url.startsWith('/faces')};
         case NavigationLinkTypes.gallery:
           return {link, active: url.startsWith('/gallery')};
+        case NavigationLinkTypes.timeline:
+          return {link, active: url.startsWith('/timeline')};
         case NavigationLinkTypes.url:
           return {link, active: !!link.url && url.startsWith(link.url)};
         case NavigationLinkTypes.search:

@@ -1,6 +1,6 @@
 import {HttpClient, provideHttpClient, withInterceptors, withXhr} from '@angular/common/http';
 import {errorInterceptor} from './app/model/network/helper/error.interceptor';
-import {DefaultUrlSerializer, provideRouter, UrlSerializer, UrlTree, withNavigationErrorHandler, withPreloading} from '@angular/router';
+import {DefaultUrlSerializer, provideRouter, RouteReuseStrategy, UrlSerializer, UrlTree, withNavigationErrorHandler, withPreloading} from '@angular/router';
 import {inject, provideAppInitializer, provideBrowserGlobalErrorListeners} from '@angular/core';
 import {bootstrapApplication} from '@angular/platform-browser';
 import {routes} from './app/app.routing';
@@ -11,6 +11,7 @@ import {appIcons} from './app/icons';
 import {PreloadMarkedRoutes, reloadOnChunkLoadError} from './app/model/lazy-loading';
 import {ScrollRestorationService} from './app/model/scroll-restoration.service';
 import {getInjectedBuildInfo} from './app/model/server-inject';
+import {TimelineReuseStrategy} from './app/ui/timeline/timeline-reuse.strategy';
 
 // Tells admins in the browser console which build the server runs.
 // Only admins get it (see PublicRouter): a page loaded before the login shows it after a reload.
@@ -50,6 +51,8 @@ bootstrapApplication(AppComponent, {
     provideIcons(appIcons),
     provideMarkdown({loader: HttpClient}),
     {provide: UrlSerializer, useClass: CustomUrlSerializer},
+    // keeps the timeline while a photo opened from it is shown
+    {provide: RouteReuseStrategy, useClass: TimelineReuseStrategy},
     // withXhr(): the fetch backend (the default since Angular 22) does not emit upload progress events, which the uploader needs.
     provideHttpClient(withXhr(), withInterceptors([errorInterceptor]))
   ]

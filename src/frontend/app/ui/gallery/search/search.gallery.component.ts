@@ -1,6 +1,6 @@
-import { Component, OnDestroy, TemplateRef, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, TemplateRef, inject, input, signal } from '@angular/core';
 import {AutoCompleteService} from './autocomplete.service';
-import {ActivatedRoute, Params, Router} from '@angular/router';
+import {ActivatedRoute, ParamMap, Params, Router} from '@angular/router';
 import {Subscription} from 'rxjs';
 import {QueryParams} from '../../../../../common/QueryParams';
 import {MetadataSearchQueryTypes, SearchQueryDTO, SearchQueryTypes, TextSearch,} from '../../../../../common/entities/SearchQueryDTO';
@@ -32,7 +32,7 @@ import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
     SavedSearchPopupComponent
 ]
 })
-export class GallerySearchComponent implements OnDestroy {
+export class GallerySearchComponent implements OnInit, OnDestroy {
   private searchQueryParserService = inject(SearchQueryParserService);
   private albumService = inject(AlbumsService);
   private route = inject(ActivatedRoute);
@@ -40,6 +40,8 @@ export class GallerySearchComponent implements OnDestroy {
   private modalService = inject(BsModalService);
   authenticationService = inject(AuthenticationService);
 
+  // 'timeline': a search filters the timeline (?q=) instead of opening the search page
+  readonly target = input<'search' | 'timeline'>('search');
   public readonly searchQueryDTO = signal<SearchQueryDTO>({type: SearchQueryTypes.any_text, value: ''} as TextSearch);
   public readonly rawSearchText = signal('');
   mouseOverAutoComplete = false;
@@ -51,6 +53,7 @@ export class GallerySearchComponent implements OnDestroy {
   public saveSearchName = '';
   private searchModalRef: BsModalRef | null = null;
   private readonly subscription: Subscription | null = null;
+  private timelineSubscription: Subscription | null = null;
   private saveSearchModalRef: BsModalRef | null = null;
 
   constructor() {
@@ -87,10 +90,26 @@ export class GallerySearchComponent implements OnDestroy {
     return SearchQueryUtils.urlify(this.searchQueryDTO());
   }
 
+  ngOnInit(): void {
+    if (this.target() !== 'timeline') {
+      return;
+    }
+    // shows the filter of the timeline in the field (e.g. a person opened from the faces)
+    this.timelineSubscription = this.route.queryParamMap.subscribe((params: ParamMap): void => {
+      const query = SearchQueryUtils.parseURLifiedQuery(params.get(QueryParams.gallery.timeline.query) ?? '');
+      this.searchQueryDTO.set(query ? SearchQueryUtils.removeEmptyGroups(query) : {type: SearchQueryTypes.any_text, value: ''} as TextSearch);
+      if (!query) {
+        this.rawSearchText.set('');
+      }
+      this.onQueryChange();
+    });
+  }
+
   ngOnDestroy(): void {
     if (this.subscription !== null) {
       this.subscription.unsubscribe();
     }
+    this.timelineSubscription?.unsubscribe();
   }
 
   public async openSearchModal(template: TemplateRef<unknown>): Promise<void> {
@@ -138,6 +157,14 @@ export class GallerySearchComponent implements OnDestroy {
   }
 
   Search(): void {
+    if (this.target() === 'timeline') {
+      // an empty search shows the whole timeline again
+      const empty = this.rawSearchText().trim() === '' || SearchQueryUtils.isQueryEmpty(this.searchQueryDTO());
+      this.router
+        .navigate(['/timeline'], {queryParams: empty ? {} : {[QueryParams.gallery.timeline.query]: this.HTMLSearchQuery}})
+        .catch(console.error);
+      return;
+    }
     // an empty search would list every photo
     if (this.rawSearchText().trim() === '' || SearchQueryUtils.isQueryEmpty(this.searchQueryDTO())) {
       return;

@@ -18,6 +18,11 @@
                 <a class="nav-link" [routerLink]="['/albums']" [class.active]="item.active" i18n>Albums</a>
               </li>
             }
+            @if (item.link.type === NavigationLinkTypes.timeline && isTimelineAvailable()) {
+              <li class="nav-item">
+                <a class="nav-link" [routerLink]="['/timeline']" [class.active]="item.active" i18n>Timeline</a>
+              </li>
+            }
             @if (item.link.type === NavigationLinkTypes.faces && isFacesAvailable()) {
               <li class="nav-item">
                 <a class="nav-link" [routerLink]="['/faces']" [class.active]="item.active" i18n>Faces</a>
@@ -54,7 +59,7 @@
             <ng-content select="[navbar]" />
             @if (showSearch()) {
               <li class="nav-item w-100">
-                <app-gallery-search />
+                <app-gallery-search [target]="searchTarget()" />
               </li>
             }
             @if (showShare()) {
@@ -145,6 +150,14 @@
                         <a class="dropdown-item" [routerLink]="['/albums']" [class.active]="item.active">
                           <ng-icon name="ionAlbumsOutline" />
                           <ng-container i18n>Albums</ng-container>
+                        </a>
+                      </li>
+                    }
+                    @if (item.link.type === NavigationLinkTypes.timeline && isTimelineAvailable()) {
+                      <li class="nav-item d-md-none">
+                        <a class="dropdown-item" [routerLink]="['/timeline']" [class.active]="item.active">
+                          <ng-icon name="ionTimeOutline" />
+                          <ng-container i18n>Timeline</ng-container>
                         </a>
                       </li>
                     }
