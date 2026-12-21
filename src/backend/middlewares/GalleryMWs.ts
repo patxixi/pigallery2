@@ -442,6 +442,33 @@ export class GalleryMWs {
       : new ErrorDTO(ErrorCodes.GENERAL_ERROR, message, err);
   }
 
+  @ServerTime('1.db', 'Timeline')
+  public static async getTimeline(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      // Optional filter (?q=<search query>), e.g. the photos of a person.
+      let query: SearchQueryDTO | null = null;
+      const raw = req.query[QueryParams.gallery.timeline.query];
+      if (typeof raw === 'string' && raw) {
+        if (Config.Search.enabled === false) {
+          return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Search is disabled'));
+        }
+        try {
+          query = SearchQueryUtils.parseURLifiedQuery(raw);
+        } catch (e) {
+          return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Invalid timeline query', e));
+        }
+      }
+      req.resultPipe = await ObjectManagers.getInstance().GalleryManager.getTimeline(RequestSession.getContext(req), query);
+      return next();
+    } catch (err) {
+      return next(GalleryMWs.toSearchError(err, 'Error during building the timeline'));
+    }
+  }
+
   @ServerTime('1.db', 'Autocomplete')
   public static async autocomplete(
     req: Request,

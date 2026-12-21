@@ -18,6 +18,8 @@ import {SessionContext} from '../SessionContext';
 import {FileEntity} from './enitites/FileEntity';
 import {Utils} from '../../../common/Utils';
 import {ServerPG2ConfMap} from '../../../common/PG2ConfMap';
+import {TimelineDTO} from '../../../common/entities/TimelineDTO';
+import {SearchQueryDTO} from '../../../common/entities/SearchQueryDTO';
 
 const LOG_TAG = '[GalleryManager]';
 
@@ -578,4 +580,40 @@ export class GalleryManager {
       throw e;
     }
   }
+
+  /**
+   * Number of media per day, newest first, for the timeline view,
+   * optionally limited to the media matching a search query (e.g. a person).
+   * Only the creation dates are read; counting is done here so it works
+   * the same on every database.
+   */
+  async getTimeline(session: SessionContext, query?: SearchQueryDTO | null): Promise<TimelineDTO> {
+    const connection = await SQLConnection.getConnection();
+    const qb = connection
+      .getRepository(MediaEntity)
+      .createQueryBuilder('media')
+      .leftJoin('media.directory', 'directory')
+      .select('media.metadata.creationDate', 'date')
+      .addSelect('media.metadata.creationDateOffset', 'offset');
+    if (session?.projectionQuery) {
+      qb.andWhere(session.projectionQuery);
+    }
+    if (query) {
+      qb.andWhere(await ObjectManagers.getInstance().SearchManager.prepareAndBuildWhereQuery(query));
+    }
+    const rows = await qb.getRawMany<{ date: number | string, offset: number | string | null }>();
+    const counts = new Map<string, number>();
+    for (const r of rows) {
+      let t = Number(r.date);
+      if (Config.Gallery.ignoreTimestampOffset === true) {
+        // stored in minutes, as the date search adds it (creationDateOffset * 60000)
+        t += (Number(r.offset) || 0) * 60000;
+      }
+      const day = new Date(t).toISOString().substring(0, 10);
+      counts.set(day, (counts.get(day) || 0) + 1);
+    }
+    return {days: Array.from(counts.entries()).sort((a, b) => a[0] < b[0] ? 1 : -1)};
+  }
+
+
 }

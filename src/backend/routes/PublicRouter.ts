@@ -335,6 +335,7 @@ export class PublicRouter {
         '/duplicates',
         '/faces',
         '/albums',
+        '/timeline',
         '/search{*rest}',
         '/ext/*page', // the pages of extensions
       ],

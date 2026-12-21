@@ -28,6 +28,7 @@ export class GalleryRouter {
 
     this.addSearch(app);
     this.addAutoComplete(app);
+    this.addTimeline(app);
   }
 
   /**
@@ -281,6 +282,22 @@ export class GalleryRouter {
 
       // specific part
       GalleryMWs.autocomplete,
+      ServerTimingMWs.addServerTiming,
+      RenderingMWs.renderResult
+    );
+  }
+
+  protected static addTimeline(app: Express): void {
+    app.get(
+      Config.Server.apiPath + '/timeline',
+      // common part
+      AuthenticationMWs.authenticate,
+      // sharing users (LimitedGuest) only see their sharing, not the timeline
+      AuthenticationMWs.authorise(UserRoles.Guest),
+      VersionMWs.injectGalleryVersion,
+
+      // specific part
+      GalleryMWs.getTimeline,
       ServerTimingMWs.addServerTiming,
       RenderingMWs.renderResult
     );
