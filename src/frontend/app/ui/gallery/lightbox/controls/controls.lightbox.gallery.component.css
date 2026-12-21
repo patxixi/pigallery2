@@ -388,3 +388,11 @@ button.top-button {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.share-button {
+  position: absolute;
+  bottom: 4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+}

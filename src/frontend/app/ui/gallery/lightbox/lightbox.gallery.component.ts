@@ -98,6 +98,14 @@ export class GalleryLightboxComponent implements OnDestroy {
   readonly videoSourceError = signal(false);
   readonly zoom = signal(1);
   readonly drag = signal({x: 0, y: 0});
+  // pull down to close: how far the finger pulled the media down (px)
+  readonly dismissY = signal(0);
+  readonly dismissDragging = signal(false);
+  /** 0 to 1: how far the pull down is, for the scale and the background. */
+  readonly dismissProgress = computed((): number =>
+    Math.min(1, this.dismissY() / (this.photoFrameDim().height * 0.6 || 1)));
+  readonly dismissTransform = computed((): string | null =>
+    this.dismissY() ? 'translateY(' + this.dismissY() + 'px) scale(' + (1 - 0.3 * this.dismissProgress()) + ')' : null);
   readonly slideShowRunning = this.lightboxService.playback;
   readonly transcodeNeedVideos = SupportedFormats.TranscodeNeed.Videos;
 
@@ -264,6 +272,20 @@ export class GalleryLightboxComponent implements OnDestroy {
     }
     // going back pauses the slideshow; in the same navigation, so the URL keeps both changes
     this.navigateToMedia(prev, {[QueryParams.gallery.lightbox.playback]: null});
+  }
+
+  public onDismissMove(y: number): void {
+    this.dismissDragging.set(true);
+    this.dismissY.set(y);
+  }
+
+  /** The release of a pull down: close, or spring back. */
+  public onDismissEnd(close: boolean): void {
+    this.dismissDragging.set(false);
+    this.dismissY.set(0);
+    if (close) {
+      this.hide();
+    }
   }
 
   public hide(): void {

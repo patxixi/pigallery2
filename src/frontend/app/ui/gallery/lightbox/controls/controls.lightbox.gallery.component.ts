@@ -27,6 +27,7 @@ import {ExtensionActionService} from '../../../extension/extension-action.servic
 import {ExtensionActionHelper, ExtensionActionRow} from '../../../extension/extension-action.helper';
 import {ActionIconComponent} from '../../../extension/action-icon/action-icon.component';
 import {MediaSectionsComponent} from '../../../extension/media-sections/media-sections.component';
+import {MediaShareService} from '../../media-share/media-share.service';
 
 
 interface LightboxExtensionActionRow extends ExtensionActionRow {
@@ -56,6 +57,10 @@ interface LightboxExtensionActionRow extends ExtensionActionRow {
 ]
 })
 export class ControlsLightboxComponent implements OnDestroy {
+  // A pull down closes past this share of the screen height
+  static readonly DISMISS_DISTANCE = 0.18;
+  private panGesture: 'dismiss' | 'other' | null = null;
+  private dismissEndedAt = 0;
   lightboxService = inject(LightboxService);
   fullScreenService = inject(FullScreenService);
   private authService = inject(AuthenticationService);
@@ -65,6 +70,7 @@ export class ControlsLightboxComponent implements OnDestroy {
   private notification = inject(NotificationService);
   private extensionService = inject(ExtensionService);
   private extensionActionService = inject(ExtensionActionService);
+  readonly share = inject(MediaShareService);
 
   readonly MAX_ZOOM = 10;
   readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
@@ -73,6 +79,10 @@ export class ControlsLightboxComponent implements OnDestroy {
   readonly toggleFullScreen = output();
   readonly nextPhoto = output();
   readonly previousPhoto = output();
+  /** Pull down to close (phone gesture): how far the finger pulled the media down (px). */
+  readonly dismissMove = output<number>();
+  /** The pull down ended: true closes the lightbox, false springs the media back. */
+  readonly dismissEnd = output<boolean>();
   /** A click on the button of an extension's action. */
   readonly extensionAction = output<ClientExtensionAction>();
   // prevLoops / nextLoops: the previous / next photo is the last / first one (first / last photo with loop on)
@@ -235,6 +245,9 @@ export class ControlsLightboxComponent implements OnDestroy {
   }
 
   pan($event: PanEvent): void {
+    if (this.zoom() === 1 && this.activePhoto() && this.dismissPan($event)) {
+      return;
+    }
     const activePhoto = this.activePhoto();
     if (!activePhoto || !this.zoomable()) {
       return;
@@ -472,6 +485,52 @@ export class ControlsLightboxComponent implements OnDestroy {
     if (this.slideShowRunning()) {
       this.lightboxService.setPlayback(false);
     }
+  }
+
+  /**
+   * Pull down to close, unzoomed only: the first move of a pan decides whether it is a pull down (mostly downwards)
+   * or something else (a swipe to the side, up), so a sideways swipe never moves the media down.
+   * It closes past {@link DISMISS_DISTANCE} of the screen height, or on a flick down (see {@link onSwipeDown}).
+   * @returns true if the pan was a pull down
+   */
+  private dismissPan($event: PanEvent): boolean {
+    if (!this.panGesture) {
+      this.panGesture = $event.deltaY > 0 && Math.abs($event.deltaY) > Math.abs($event.deltaX) ? 'dismiss' : 'other';
+    }
+    const dismiss = this.panGesture === 'dismiss';
+    if ($event.isFinal) {
+      this.panGesture = null;
+    }
+    if (!dismiss) {
+      return false;
+    }
+    if ($event.isFinal) {
+      this.dismissEndedAt = Date.now();
+      this.dismissEnd.emit($event.deltaY > this.photoFrameDim().height * ControlsLightboxComponent.DISMISS_DISTANCE);
+    } else {
+      this.dismissMove.emit(Math.max(0, $event.deltaY));
+    }
+    return true;
+  }
+
+  /** A fast flick down: it closes also when the pull down was short. The gesture ends its pan first. */
+  onSwipeDown(): void {
+    if (this.zoom() === 1 && Date.now() - this.dismissEndedAt < 100) {
+      this.closed.emit();
+    }
+  }
+
+  /**
+   * Swipe up (phone): opens the share menu of the phone with the photo, see MediaShareService.sharePreview.
+   * If the phone refuses it that long after the swipe, a Send button offers it on a tap.
+   */
+  async onSwipeUp(): Promise<void> {
+    const activePhoto = this.activePhoto();
+    const url = this.mediaElement().photoSrc();
+    if (this.zoom() !== 1 || !activePhoto || !this.isPhoto() || !url) {
+      return;
+    }
+    await this.share.sharePreview(activePhoto.media, url);
   }
 
   public closeLightbox(): void {

@@ -8,6 +8,7 @@ import {GestureDirective, PanEvent, PinchEvent, TapEvent} from './gesture.direct
          (swipeLeft)="events.push('swipeLeft')"
          (swipeRight)="events.push('swipeRight')"
          (swipeUp)="events.push('swipeUp')"
+         (swipeDown)="events.push('swipeDown')"
          (tap)="taps.push($event)"
          (doubleTap)="events.push('doubleTap')"
          (pan)="pans.push($event)"
@@ -45,24 +46,24 @@ describe('GestureDirective', () => {
     time = 1000;
   });
 
-  it('should swipe left, right and up on a fast move', () => {
-    for (const [dx, dy] of [[-100, 0], [100, 0], [0, -100]]) {
+  it('should swipe left, right, up and down on a fast move', () => {
+    for (const [dx, dy] of [[-100, 0], [100, 0], [0, -100], [0, 100]]) {
       down(1, 200, 200);
       time += 100;
       move(1, 200 + dx, 200 + dy);
       up(1, 200 + dx, 200 + dy);
       time += 1000;
     }
-    expect(host.events).toEqual(['swipeLeft', 'swipeRight', 'swipeUp']);
+    expect(host.events).toEqual(['swipeLeft', 'swipeRight', 'swipeUp', 'swipeDown']);
   });
 
-  it('should not swipe on a slow move or a swipe down', () => {
+  it('should not swipe on a slow move', () => {
     down(1, 200, 200);
     time += 1000;
     up(1, 100, 200);
     time += 1000;
     down(1, 200, 200);
-    time += 100;
+    time += 1000;
     up(1, 200, 300);
     expect(host.events).toEqual([]);
   });

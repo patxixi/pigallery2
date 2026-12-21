@@ -45,6 +45,7 @@ export class GestureDirective implements OnDestroy {
   readonly swipeLeft = output();
   readonly swipeRight = output();
   readonly swipeUp = output();
+  readonly swipeDown = output();
   // a single tap: once no second tap followed, so it comes DOUBLE_TAP_INTERVAL after the tap
   readonly tap = output<TapEvent>();
   readonly doubleTap = output();
@@ -151,6 +152,8 @@ export class GestureDirective implements OnDestroy {
       }
     } else if (d.y < 0) {
       this.swipeUp.emit();
+    } else {
+      this.swipeDown.emit();
     }
   }
 

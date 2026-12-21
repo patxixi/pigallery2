@@ -55,6 +55,39 @@ export class MediaShareService {
     return new File([jpeg], name.replace(/\.[^.]*$/, '') + '.jpg', {type: 'image/jpeg'});
   }
 
+  /**
+   * Shares one photo as a JPEG made from the preview the lightbox shows (already loaded, readable everywhere, HEIC included,
+   * light, and without any metadata), or saves it without a share menu.
+   * @param url - the preview of the photo
+   * @returns true once it was shared or saved
+   */
+  public async sharePreview(media: MediaDTO, url: string): Promise<boolean> {
+    this.ready.set(null);
+    if (!MediaDTOUtils.isPhoto(media) || this.progress() !== null) {
+      return false;
+    }
+    let file: File;
+    this.progress.set('…');
+    try {
+      const r = await fetch(url, {credentials: 'same-origin'});
+      if (!r.ok) {
+        throw new Error(`${media.name}: ${r.status}`);
+      }
+      file = new File([await toJpeg(await r.blob())], media.name.replace(/\.[^.]*$/, '') + '.jpg', {type: 'image/jpeg'});
+    } catch (e) {
+      this.notification.error($localize`Sharing failed: ${errorMessage(e)}:message:`);
+      return false;
+    } finally {
+      this.progress.set(null);
+    }
+    if (navigator.canShare?.({files: [file]})) {
+      this.ready.set([file]);
+      return this.sendReady();
+    }
+    MediaShareService.save([file]);
+    return true;
+  }
+
   /** Photos only: videos can't be shared without their location. */
   public static photos(media: MediaDTO[]): MediaDTO[] {
     return media.filter(m => MediaDTOUtils.isPhoto(m));

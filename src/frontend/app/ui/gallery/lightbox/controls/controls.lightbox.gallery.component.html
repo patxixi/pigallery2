@@ -197,12 +197,20 @@
             </div>
           </div>
 
+          <!-- swipe up: the phone refused to open its share menu that long after the swipe, a tap opens it -->
+          @if (share.ready(); as files) {
+            <button type="button" class="btn btn-light share-button" (click)="share.sendReady()">
+              <ng-icon class="me-2" name="ionShareSocialOutline" /><span i18n>Send {{ files.length }}</span>
+            </button>
+          }
+
           <div id="swipeable-container" role="presentation"
             [class.hide-cursor]="controllersDimmed()"
             appGesture
             (swipeLeft)="zoom() === 1 && nextPhoto.emit()"
             (swipeRight)="zoom() === 1 && previousPhoto.emit()"
-            (swipeUp)="zoom() === 1 && closed.emit()"
+            (swipeUp)="onSwipeUp()"
+            (swipeDown)="onSwipeDown()"
             (tap)="onTap($event)"
             (doubleTap)="doubleTap()"
             (pan)="pan($event)"

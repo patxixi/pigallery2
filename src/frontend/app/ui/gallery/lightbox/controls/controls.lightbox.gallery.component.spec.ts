@@ -305,6 +305,55 @@ describe('ControlsLightboxComponent', () => {
     });
   });
 
+  describe('pull down to close and swipe up to share', () => {
+    let moves: number[];
+    let ends: boolean[];
+    let closed: ReturnType<typeof vi.fn<() => void>>;
+    beforeEach(() => {
+      create();
+      moves = [];
+      ends = [];
+      closed = vi.fn<() => void>();
+      component.dismissMove.subscribe(y => moves.push(y));
+      component.dismissEnd.subscribe(c => ends.push(c));
+      component.closed.subscribe(closed);
+    });
+
+    it('should move the media with a pull down and close past 18% of the screen height', () => {
+      component.pan({deltaX: 2, deltaY: 30, isFinal: false});
+      component.pan({deltaX: 40, deltaY: 120, isFinal: false});
+      component.pan({deltaX: 40, deltaY: 200, isFinal: true});
+      expect(moves).toEqual([30, 120]);
+      // 200 px of 900
+      expect(ends).toEqual([true]);
+    });
+
+    it('should spring back from a short pull down, and close on a flick down', () => {
+      component.pan({deltaX: 0, deltaY: 50, isFinal: false});
+      component.pan({deltaX: 0, deltaY: 100, isFinal: true});
+      expect(ends).toEqual([false]);
+      component.onSwipeDown();
+      expect(closed).toHaveBeenCalledOnce();
+    });
+
+    it('should leave the other moves to the paging and the zoom', () => {
+      // sideways first: never a pull down, even if it goes down later
+      component.pan({deltaX: -30, deltaY: 5, isFinal: false});
+      component.pan({deltaX: -40, deltaY: 300, isFinal: true});
+      // up first
+      component.pan({deltaX: 0, deltaY: -30, isFinal: true});
+      // a flick down without a pull down (e.g. zoomed in)
+      component.onSwipeDown();
+      expect(moves).toEqual([]);
+      expect(ends).toEqual([]);
+      expect(closed).not.toHaveBeenCalled();
+      // zoomed in: the pan moves the photo
+      component.zoom.set(2);
+      component.pan({deltaX: 0, deltaY: 100, isFinal: true});
+      expect(moves).toEqual([]);
+    });
+  });
+
   describe('zoom and pan', () => {
     beforeEach(create);
 
