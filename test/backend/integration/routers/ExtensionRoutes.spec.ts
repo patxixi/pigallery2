@@ -24,6 +24,7 @@ import {Logger} from '../../../../src/backend/Logger';
 import {ContentWrapperUtils} from '../../../../src/common/entities/ContentWrapper';
 import {QueryParams} from '../../../../src/common/QueryParams';
 import {IExtensionObject} from '../../../../src/backend/model/extension/IExtension';
+import {UIRoutes} from '../../../../src/backend/model/extension/object/ui/UIRoutes';
 import {ExtensionError} from '../../../../src/common/entities/extension/ExtensionError';
 import {ErrorCodes} from '../../../../src/common/entities/Error';
 import {SQLConnection} from '../../../../src/backend/model/database/SQLConnection';
@@ -142,6 +143,16 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       }
     }));
     ext.ui.addAction(action('indicator', {when: {metadata: [{field: 'rating', comparator: '>=', value: 4}]}}));
+    ext.ui.addAction(action('in-selection', {
+      placements: {selection: {}},
+      when: {minRole: UserRoles.LimitedGuest},
+      action: {invalidateDirectory: false, handler: ({media, session}) => actionCalls.push(session.user.name + ': ' + media.directory.name + '/' + media.name)}
+    }));
+    ext.ui.addAction(action('selected-videos', {
+      placements: {selection: {}},
+      when: {minRole: UserRoles.Admin, media: 'video'},
+      action: {handler: ({media}) => actionCalls.push(media.name)}
+    }));
   };
 
   const registerRoutes = (): void => {
@@ -572,14 +583,69 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       expect(actionCalls).to.deep.equal(['restricted: visible.jpg {}', 'visible.jpg']);
     });
 
+    describe('with directories (selection bar)', () => {
+      const runSelection = (user: TestUser, id: string, items: string[], directories: unknown) =>
+        post(user, '/ui/action/' + id, {items, directories, data: {}});
+      const names = (): string[] => actionCalls.map(c => c.substring(c.lastIndexOf('/') + 1)).sort();
+
+      it('should add the media of the whole tree of each directory, once each', async () => {
+        const res = await runSelection(admin, 'in-selection', [SHARED_DIR + '/shared.jpg'], [SHARED_DIR, HIDDEN_DIR]);
+        expect(res.status).to.equal(200);
+        expect(actionCalls).to.deep.equal(['test-admin: ' + SHARED_DIR + '/shared.jpg', 'test-admin: ' + HIDDEN_DIR + '/Portrait.jpg']);
+        actionCalls.length = 0;
+        // the start page: everything
+        expect((await runSelection(admin, 'in-selection', [], [''])).status).to.equal(200);
+        expect(names()).to.include.members(['Portrait.jpg', 'shared.jpg', 'secret.jpg', 'visible.jpg']);
+      });
+
+      it('should only add the media the user may see', async () => {
+        expect((await runSelection(restricted, 'in-selection', [], [''])).status).to.equal(200);
+        expect(names()).to.include('shared.jpg').and.not.include('Portrait.jpg');
+        expect((await runSelection(restricted, 'in-selection', [], [HIDDEN_DIR])).status).to.equal(404);
+        expect((await runSelection(admin, 'in-selection', [], ['../'])).status).to.equal(404);
+        actionCalls.length = 0;
+        // the guest of a sharing only opens its folder
+        expect((await runSelection(sharingGuest, 'in-selection', [], [''])).status).to.equal(404);
+        expect((await runSelection(sharingGuest, 'in-selection', [], [SHARED_DIR])).status).to.equal(200);
+        expect(actionCalls).to.deep.equal(['Guest: ' + SHARED_DIR + '/shared.jpg']);
+      });
+
+      it('should keep only the media of the directories that match when', async () => {
+        expect((await runSelection(admin, 'selected-videos', [], [''])).status).to.equal(200);
+        expect(actionCalls).to.deep.equal([]);
+      });
+
+      it('should refuse directories for an action out of the selection bar, and other values than paths', async () => {
+        expect((await runSelection(admin, 'tag', [], [SHARED_DIR])).status).to.equal(400);
+        expect((await runSelection(admin, 'in-selection', [], SHARED_DIR)).status).to.equal(400);
+        expect((await runSelection(admin, 'in-selection', [], [1])).status).to.equal(400);
+        expect(actionCalls).to.deep.equal([]);
+      });
+
+      it('should refuse more media than the limit, before running anything', async () => {
+        const routes = UIRoutes as unknown as { SELECTION_LIMIT: number };
+        const limit = routes.SELECTION_LIMIT;
+        routes.SELECTION_LIMIT = 1;
+        try {
+          const res = await runSelection(admin, 'in-selection', [], [HIDDEN_DIR, SHARED_DIR]);
+          expect(res.status).to.equal(413);
+          expect(res.body.error.message).to.contain('at most 1');
+          expect((await runSelection(admin, 'in-selection', ['visible.jpg', 'secret.jpg'], [])).status).to.equal(413);
+          expect(actionCalls).to.deep.equal([]);
+        } finally {
+          routes.SELECTION_LIMIT = limit;
+        }
+      });
+    });
+
     it('should not generate a route for an indicator', async () => {
       expect((await runAction(admin, 'indicator', ['visible.jpg'])).status).to.equal(404);
     });
 
     it('should send each user only the actions of their role', async () => {
-      expect(actionIds(await uiConfig(agents[admin.name]))).to.deep.equal(['tag', 'for-guests', 'for-admins', 'fail-on-accented', 'indicator']);
-      expect(actionIds(await uiConfig(agents[restricted.name]))).to.deep.equal(['tag', 'for-guests', 'fail-on-accented', 'indicator']);
-      expect(actionIds(await uiConfig(agents[sharingGuest.name]))).to.deep.equal(['for-guests', 'indicator']);
+      expect(actionIds(await uiConfig(agents[admin.name]))).to.deep.equal(['tag', 'for-guests', 'for-admins', 'fail-on-accented', 'indicator', 'in-selection', 'selected-videos']);
+      expect(actionIds(await uiConfig(agents[restricted.name]))).to.deep.equal(['tag', 'for-guests', 'fail-on-accented', 'indicator', 'in-selection']);
+      expect(actionIds(await uiConfig(agents[sharingGuest.name]))).to.deep.equal(['for-guests', 'indicator', 'in-selection']);
       // no close(): it would close the server of every agent
       const anonymous = request.agent(server.Server);
       expect(await uiConfig(anonymous)).to.deep.equal([]);
@@ -610,7 +676,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       expect(actionIds(forAdmin.configs)).to.include('for-admins');
       expect(forAdmin.raw).to.not.contain('<');
       expect(forAdmin.configs[0].actions[0].label).to.equal('Tag </script><b>');
-      expect(actionIds((await injected(agents[sharingGuest.name])).configs)).to.deep.equal(['for-guests', 'indicator']);
+      expect(actionIds((await injected(agents[sharingGuest.name])).configs)).to.deep.equal(['for-guests', 'indicator', 'in-selection']);
       const anonymous = request.agent(server.Server);
       expect((await injected(anonymous, '/login')).configs).to.deep.equal([]);
     });
@@ -655,7 +721,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         expect(extErrors, message).to.have.lengthOf(1);
         expect(extErrors[0], message).to.contain('Skipping action').and.to.contain(message);
       }
-      expect(actionIds(await uiConfig(agents[admin.name]))).to.deep.equal(['tag', 'for-guests', 'for-admins', 'fail-on-accented', 'indicator']);
+      expect(actionIds(await uiConfig(agents[admin.name]))).to.deep.equal(['tag', 'for-guests', 'for-admins', 'fail-on-accented', 'indicator', 'in-selection', 'selected-videos']);
       expect((await runAction(admin, 'bad-after', ['visible.jpg'])).status).to.equal(404);
     });
 

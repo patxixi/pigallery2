@@ -285,7 +285,7 @@ describe('ActionModalComponent', () => {
 
     it('should open the form once for all the media, without the metadata fields, and post all of them', async () => {
       const done = vi.fn();
-      await service.clickSelection(action('note', {fields: ['caption', 'keywords'], customFields: noteForm.customFields}), [media, other], done);
+      await service.clickSelection(action('note', {fields: ['caption', 'keywords'], customFields: noteForm.customFields}), [media, other], [], done);
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -296,7 +296,7 @@ describe('ActionModalComponent', () => {
       await submit();
 
       expect(network.postJson).toHaveBeenCalledWith('/extension/ext/ui/action/note', {
-        items: ['2024/trip/Árvíztűrő.jpg', '2025/sea/b.jpg'],
+        items: ['2024/trip/Árvíztűrő.jpg', '2025/sea/b.jpg'], directories: [],
         data: {customFields: {note: 'hello'}}
       });
       expect(done).toHaveBeenCalledTimes(1);
@@ -306,7 +306,7 @@ describe('ActionModalComponent', () => {
     it('should ask to confirm an action without a form, and not call back on an error or a cancel', async () => {
       const done = vi.fn();
       const a: ClientExtensionAction = {...action('direct', {}), action: {after: 'none'}};
-      await service.clickSelection(a, [media, other], done);
+      await service.clickSelection(a, [media, other], [], done);
       fixture.detectChanges();
       expect(network.postJson).not.toHaveBeenCalled();
       expect(el().querySelector('.media-info')!.textContent).toContain('2 media');
@@ -319,16 +319,26 @@ describe('ActionModalComponent', () => {
       service.close();
       expect(done).not.toHaveBeenCalled();
       // nothing selected: nothing opens
-      await service.clickSelection(a, [], done);
+      await service.clickSelection(a, [], [], done);
       expect(service.modal()).toBeNull();
     });
 
-    it('should give an element all the media', async () => {
-      await service.clickSelection({...action('tags', {}), action: {element: 'client/tags.js', after: 'none'}}, [media, other], vi.fn());
+    it('should give an element all the media and the folders', async () => {
+      await service.clickSelection({...action('tags', {}), action: {element: 'client/tags.js', after: 'none'}}, [media, other], ['2023/old'], vi.fn());
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
       expect(ModalTestPopup.last!.ui.items).toEqual([media, other]);
+      expect((ModalTestPopup.last!.ui as unknown as { directories: string[] }).directories).toEqual(['2023/old']);
+    });
+
+    it('should send the folders for the server to add their media, also without a selected media', async () => {
+      const a: ClientExtensionAction = {...action('direct', {}), action: {after: 'none'}};
+      await service.clickSelection(a, [], ['2023/old', '2024/trip'], vi.fn());
+      fixture.detectChanges();
+      expect(el().querySelector('.media-info')!.textContent).toContain('0 media and all the media of 2 folder(s)');
+      await submit();
+      expect(network.postJson).toHaveBeenCalledWith('/extension/ext/ui/action/direct', {items: [], directories: ['2023/old', '2024/trip'], data: {}});
     });
   });
 

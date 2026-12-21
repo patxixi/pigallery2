@@ -116,7 +116,8 @@ export class UIExtension<C> implements IUIExtension<C> {
     if (a.target === 'gallery' && a.action) {
       this.routes.galleryAction(a.id, UIActionValidation.minRole(a), a.action.handler);
     } else if (a.target === 'media' && a.action) {
-      this.routes.mediaAction(a.id, UIActionValidation.minRole(a), a.action.invalidateDirectory !== false, a.action.handler);
+      this.routes.mediaAction(a.id, UIActionValidation.minRole(a), a.action.invalidateDirectory !== false, a.action.handler,
+        a.placements.selection ? {when: a.when} : null);
     }
   }
 

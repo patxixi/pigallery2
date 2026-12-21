@@ -18,7 +18,9 @@ import {PiTitleService} from '../../model/pi-title.service';
 import {filterGPXFiles, GPXFilesFilterPipe} from '../../pipes/GPXFilesFilterPipe';
 import {filterMDFiles} from '../../pipes/MDFilesFilterPipe';
 import {ContentLoaderService} from './contentLoader.service';
+import {Utils} from '../../../../common/Utils';
 import {SelectionBarComponent} from './selection/selection-bar.component';
+import {SelectionItem, SelectionService} from './selection/selection.service';
 import {GalleryLightboxComponent} from './lightbox/lightbox.gallery.component';
 import {FrameComponent} from '../frame/frame.component';
 
@@ -115,8 +117,11 @@ export class GalleryComponent implements OnInit, OnDestroy {
   public readonly media = computed((): MediaDTO[] =>
     this.directoryContent()?.mediaGroups.flatMap((mediaGroup) => mediaGroup.media) ?? []
   );
-  // what the selection mode can select: the media of the grid, in its order
-  public readonly selectableMedia = (): MediaDTO[] => this.media();
+  // what the selection mode can select: the folders, then the media of the grid, in their order
+  public readonly selectableItems = (): SelectionItem[] => [
+    ...(this.directoryContent()?.directories ?? []).map(d => SelectionService.directoryItem(Utils.concatUrls(d.path, d.name))),
+    ...this.media().map(m => SelectionService.mediaItem(m))
+  ];
   public readonly isMediaWithLocation = computed((): boolean =>
     this.media().some((m) => !!m.metadata?.positionData?.GPSData?.longitude)
   );

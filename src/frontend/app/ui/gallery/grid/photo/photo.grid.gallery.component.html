@@ -1,5 +1,5 @@
 <div #photoContainer class="photo-container rounded"
-  [attr.data-selection]="selectionPath()" [class.selected]="selected()"
+  [attr.data-selection]="selectionKey()" [class.selected]="selected()"
   (mouseenter)="mouseOver()" (mouseleave)="mouseOut()"
   (focusin)="mouseOver()" (focusout)="mouseOut()">
   @if (selected()) {

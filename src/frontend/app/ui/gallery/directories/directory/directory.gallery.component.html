@@ -1,9 +1,13 @@
 <a class="button btn btn-secondary"
+  [attr.data-selection]="selectionKey()" [class.selected]="selected()"
   [routerLink]="['/gallery', directoryPath()]"
   [queryParams]="queryService.params()"
   style="display: inline-block;">
 
 
+  @if (selected()) {
+    <ng-icon class="selected-check" name="ionCheckmarkCircle" aria-hidden="true" />
+  }
   <div class="photo-container rounded overflow-hidden"
     [style.width.px]="size()"
     [style.height.px]="size()">

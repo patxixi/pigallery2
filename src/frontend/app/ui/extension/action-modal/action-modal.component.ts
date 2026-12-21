@@ -145,7 +145,11 @@ export class ActionModalComponent {
     if ('media' in modal) {
       subject = {kind: 'media', name: modal.media.name};
     } else if ('selection' in modal) {
-      subject = {kind: 'selection', name: String(modal.selection.length)};
+      subject = {
+        kind: 'selection',
+        name: modal.directories.length === 0 ? $localize`${modal.selection.length}:COUNT: media` :
+          $localize`${modal.selection.length}:COUNT: media and all the media of ${modal.directories.length}:FOLDERS: folder(s)`
+      };
     } else if (modal.content.directory !== null) {
       subject = {kind: 'folder', name: modal.content.directory.split('/').pop() || $localize`Home`};
     }
@@ -175,7 +179,7 @@ export class ActionModalComponent {
       extensionId: modal.action.extensionId,
       module,
       environment: 'media' in modal ? {...run, items: [modal.media]} :
-        'selection' in modal ? {...run, items: modal.selection} : {...run, content: modal.content}
+        'selection' in modal ? {...run, items: modal.selection, directories: modal.directories} : {...run, content: modal.content}
     };
   });
 

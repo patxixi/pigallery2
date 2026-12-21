@@ -12,7 +12,11 @@
         @if (share.progress(); as progress) {
           {{ progress }}
         } @else {
-          <ng-container i18n>{{ selection.count() }} selected</ng-container>
+          @if (selection.directories().length > 0) {
+            <ng-container i18n>{{ selection.media().length }} media, {{ selection.directories().length }} folder(s)</ng-container>
+          } @else {
+            <ng-container i18n>{{ selection.count() }} selected</ng-container>
+          }
         }
       </span>
       @if (canSelectAll()) {
@@ -30,7 +34,7 @@
       @for (row of actions(); track row.key) {
         <button type="button" class="btn btn-sm btn-secondary"
           [title]="row.action.label"
-          [disabled]="row.media.length === 0 || share.progress() !== null"
+          [disabled]="(row.media.length === 0 && row.directories.length === 0) || share.progress() !== null"
           (click)="runAction(row)">
           <app-extension-action-icon class="action-icon me-1" [svgIcon]="row.action.svgIcon" />{{ row.action.label }}
         </button>

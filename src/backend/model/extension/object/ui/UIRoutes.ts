@@ -7,7 +7,9 @@ import {ILogger} from '../../../../Logger';
 import {RequestSession} from '../../../../middlewares/RequestSession';
 import {ExtensionSessions} from '../ExtensionSessions';
 import {ExtensionGallery, ExtensionMediaRepository} from '../ExtensionGallery';
-import {UIActionRequestBody, UIGalleryActionRequestBody} from '../../../../../common/entities/extension/IClientUIConfig';
+import {UIActionRequestBody, UIGalleryActionRequestBody, UIWhen} from '../../../../../common/entities/extension/IClientUIConfig';
+import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
+import {Utils} from '../../../../../common/Utils';
 import {ProjectPath} from '../../../../ProjectPath';
 import {DirectoryAccessTypes} from '../../../DirectoryAccess';
 import {MediaEntity} from '../../../database/enitites/MediaEntity';
@@ -20,6 +22,10 @@ import {ExtensionRouteRegistrar} from '../ExtensionRouteRegistrar';
  * Not part of the extension API.
  */
 export class UIRoutes {
+  /** The most media an action runs on at once: the selected ones and those of the selected directories. */
+  public static readonly SELECTION_LIMIT = 20000;
+  // what the gallery helper takes at once
+  private static readonly ITEMS_CHUNK = 1000;
   private readonly registrar: ExtensionRouteRegistrar;
 
   constructor(router: express.Router, extensionId: string, logger: ILogger) {
@@ -29,21 +35,50 @@ export class UIRoutes {
   /**
    * The route of a media action (see UIExtension.addAction with `target: 'media'`): loads the media of `body.items` that the user may see
    * and calls the handler once per media, one after the other.
+   * An action in the selection bar also gets `body.directories`: each one adds the media of its whole tree that the user may see
+   * and that match the action's `when` (the browser only checks the media it shows).
+   * @param selection - the action is in the selection bar (`placements.selection`), with its `when`
    */
-  public mediaAction(actionId: string, minRole: UserRoles, invalidateDirectory: boolean, handler: (args: MediaActionArgs<unknown>) => unknown): string {
+  public mediaAction(actionId: string, minRole: UserRoles, invalidateDirectory: boolean, handler: (args: MediaActionArgs<unknown>) => unknown,
+                     selection: { when: UIWhen | undefined } | null = null): string {
     const paths = ['/ui/action/' + actionId];
     return this.registrar.register('post', paths,
       ...this.registrar.authMWs(minRole),
       async (req: Request, res: Response, next: NextFunction) => {
         try {
           const body = (req.body ?? {}) as Partial<UIActionRequestBody>;
-          const items = body.items;
-          if (!Array.isArray(items) || items.length === 0 || items.some(i => typeof i !== 'string')) {
+          const items = body.items ?? [];
+          const directories = body.directories ?? [];
+          const isPathList = (l: unknown): boolean => Array.isArray(l) && l.every(i => typeof i === 'string');
+          if (!isPathList(items) || !isPathList(directories) || items.length + directories.length === 0) {
             throw new ExtensionError(400, 'items must be a non-empty list of media paths');
+          }
+          if (directories.length > 0 && !selection) {
+            throw new ExtensionError(400, 'directories are only for the actions of the selection bar (placements.selection)');
+          }
+          if (items.length > UIRoutes.SELECTION_LIMIT) {
+            throw new ExtensionError(413, `Too many media: at most ${UIRoutes.SELECTION_LIMIT} at once`);
           }
           const context = RequestSession.getContext(req);
           const session = ExtensionSessions.wrap(context);
-          const mediaList = await new ExtensionGallery().getMediaList(session, items);
+          const gallery = new ExtensionGallery();
+          const mediaList: MediaEntity[] = [];
+          for (const chunk of Utils.chunkArrays(items, UIRoutes.ITEMS_CHUNK)) {
+            mediaList.push(...await gallery.getMediaList(session, chunk));
+          }
+          const ids = new Set(mediaList.map(m => m.id));
+          for (const dir of directories) {
+            const below = await gallery.getMediaBelow(session, dir, UIRoutes.SELECTION_LIMIT - mediaList.length);
+            if (mediaList.length + below.length > UIRoutes.SELECTION_LIMIT) {
+              throw new ExtensionError(413, `Too many media: at most ${UIRoutes.SELECTION_LIMIT} at once`);
+            }
+            for (const m of below) {
+              if (!ids.has(m.id) && ExtensionActionUtils.matchesWhen(selection?.when, m, context.user.role)) {
+                ids.add(m.id);
+                mediaList.push(m);
+              }
+            }
+          }
           const repository = new ExtensionMediaRepository(context, true);
           const done: MediaEntity[] = [];
           try {

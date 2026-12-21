@@ -69,9 +69,9 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
 
   // the query params of the link to this media in the lightbox
   readonly lightboxLink = computed(() => this.queryService.getLightboxLink(this.gridMedia().media));
-  // the selection mode finds the tile by the path of its media, see DragSelect
-  readonly selectionPath = computed((): string => SelectionService.path(this.gridMedia().media));
-  readonly selected = computed((): boolean => this.selection.active() && this.selection.hasPath(this.selectionPath()));
+  // the selection mode finds the tile by the key of its media, see DragSelect
+  readonly selectionKey = computed((): string => SelectionService.mediaKey(this.gridMedia().media));
+  readonly selected = computed((): boolean => this.selection.active() && this.selection.hasKey(this.selectionKey()));
   readonly isVideo = computed((): boolean => this.gridMedia().isVideo());
   readonly isLivePhoto = computed((): boolean => this.gridMedia().isLivePhoto());
   readonly hasPositionData = computed((): boolean => this.gridMedia().hasPositionData());

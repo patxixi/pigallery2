@@ -9,6 +9,8 @@ import {CoverPhotoDTO} from '../../../../../../common/entities/PhotoDTO';
 
 import { IconComponent } from '../../../../icon.component';
 import {CssUrlPipe} from '../../../../pipes/CssUrlPipe';
+import {SelectionService} from '../../selection/selection.service';
+import {NgIconComponent} from '@ng-icons/core';
 
 @Component({
     selector: 'app-gallery-directory',
@@ -17,12 +19,14 @@ import {CssUrlPipe} from '../../../../pipes/CssUrlPipe';
     imports: [
     RouterLink,
     IconComponent,
-    CssUrlPipe
+    CssUrlPipe,
+    NgIconComponent
 ]
 })
 export class GalleryDirectoryComponent implements OnInit, OnDestroy {
   private thumbnailService = inject(ThumbnailManagerService);
   queryService = inject(QueryService);
+  readonly selection = inject(SelectionService);
 
   readonly directory = input.required<SubDirectoryDTO>();
   readonly size = input.required<number>();
@@ -39,6 +43,9 @@ export class GalleryDirectoryComponent implements OnInit, OnDestroy {
    }*/
 
   public readonly directoryPath = computed((): string => Utils.concatUrls(this.directory().path, this.directory().name));
+  // the selection mode finds the tile by the key of its folder, see DragSelect
+  readonly selectionKey = computed((): string => SelectionService.directoryKey(this.directoryPath()));
+  readonly selected = computed((): boolean => this.selection.active() && this.selection.hasKey(this.selectionKey()));
 
   ngOnDestroy(): void {
     if (this.thumbnail != null) {

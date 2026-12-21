@@ -144,7 +144,7 @@ export type UIActionTarget = 'media' | 'gallery';
  * | `mediaTile` | an icon on the photo's tile in the grid                                     | the media of the tile                     |
  * | `lightbox`  | an icon in the top bar of the lightbox (the full-size view), or an item in its ☰ menu | the media shown, again on next / previous |
  * | `infoPanel` | a button with icon and label in the lightbox's info panel: at its top, or after one of its rows | the media shown, again on next / previous |
- * | `selection` | a button with icon and label in the bar of the selection mode (several photos selected in the grid or the timeline) | each selected media: the action runs on those that match |
+ * | `selection` | a button with icon and label in the bar of the selection mode (several photos or folders selected in the grid or the timeline) | each selected media, and each media of the selected folders: the action runs on those that match |
  *
  * E.g. `{mediaTile: {show: 'always'}, lightbox: {}}`: always on the tiles, and in the lightbox (in its menu on a phone).
  * The same action may be in several places: one handler and one route serve all of them.
@@ -192,12 +192,14 @@ export interface UIInfoPanelPlacement {
 }
 
 /**
- * The bar of the selection mode: a long press on a tile (or its Select button with a mouse) selects photos and videos,
+ * The bar of the selection mode: a long press on a tile (or its Select button with a mouse) selects photos, videos and folders,
  * the button then runs the action on all of them in one request, see {@link UIActionRequestBody}.
+ * A selected folder stands for all the media of its tree: the server adds them, see {@link UIActionRequestBody.directories}.
  * - It needs `action`: an indicator has nothing to show there.
  * - Its popup opens once for the whole selection; a form shows its `customFields` but not its `fields` (the metadata of one media),
  *   so the handler gets no `data.fields` from there. The element of `action.element` gets all the media in `items`.
- * - Only the selected media that match `when` are sent; the button is disabled if none does.
+ * - Only the selected media that match `when` are sent, and the server keeps only the media of the folders that match it;
+ *   the button is disabled if nothing is left to send.
  * No options yet: `{}`.
  */
 export type UISelectionPlacement = Record<string, never>;
@@ -944,6 +946,11 @@ interface UIActionElementEnvironmentBase<D> extends ExtensionElementEnvironment 
 export interface UIActionElementEnvironment<D = unknown> extends UIActionElementEnvironmentBase<D> {
   /** The media the action runs on. Always a list: one item from a media tile, the lightbox or the info panel, all the selected ones from the selection mode. */
   items: MediaDTO[];
+  /**
+   * From the selection mode only: the selected directories, relative to the media folder.
+   * The handler gets the media of their whole trees too (those the user may see and that match `when`), see {@link UIActionRequestBody.directories}.
+   */
+  directories?: string[];
 }
 
 /**
@@ -970,6 +977,12 @@ export interface UIActionRequestBody {
    * then calls the handler once per item.
    */
   items: string[];
+  /**
+   * Only from the selection bar (`selection`): selected directories, relative to the media folder ('' for the start page).
+   * The server adds the media of each one's whole tree that the user may see and that match the action's `when`,
+   * at most 20000 media in all (the request fails beyond). `items` may be empty then.
+   */
+  directories?: string[];
   /**
    * What the popup sent, the same for every item: the form's {@link UIFormData}, what the element submitted,
    * or `{}` without a popup. It comes from the browser: the handler must check it.

@@ -11,7 +11,7 @@ describe('DragSelect', () => {
   let tiles: HTMLElement[];
   let opened: string[];
   const media = Array.from({length: 6}, (_, i) => ({name: i + '.jpg', directory: {name: 'trip', path: '2024/'}, metadata: {}} as unknown as MediaDTO));
-  const path = (i: number): string => SelectionService.path(media[i]);
+  const key = (i: number): string => SelectionService.mediaKey(media[i]);
   const selected = (): string[] => selection.media().map(m => m.name);
 
   const pointer = (type: string, tile: HTMLElement, opts: { pointerType?: string, x?: number, y?: number } = {}): PointerEvent => {
@@ -31,7 +31,7 @@ describe('DragSelect', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     selection = TestBed.inject(SelectionService);
-    selection.setSource(() => media);
+    selection.setSource(() => media.map(m => SelectionService.mediaItem(m)));
     canStart = true;
     claimed = true;
     opened = [];
@@ -40,9 +40,9 @@ describe('DragSelect', () => {
     // only some tiles are in the page, as in the grid that renders the rows near the screen
     tiles = [0, 1, 3].map(i => {
       const tile = document.createElement('a');
-      tile.dataset['selection'] = path(i);
+      tile.dataset['selection'] = key(i);
       tile.appendChild(document.createElement('img'));
-      tile.addEventListener('click', () => opened.push(path(i)));
+      tile.addEventListener('click', () => opened.push(key(i)));
       document.body.appendChild(tile);
       return tile;
     });
@@ -85,7 +85,7 @@ describe('DragSelect', () => {
 
   it('should open the tile on a click outside the selection mode', () => {
     expect(click(tiles[0]).defaultPrevented).toBe(false);
-    expect(opened).toEqual([path(0)]);
+    expect(opened).toEqual([key(0)]);
   });
 
   it('should not start on a moving finger, with a mouse or for a user who may not select', () => {

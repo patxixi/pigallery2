@@ -4,6 +4,7 @@ import {NavigationStart, Router} from '@angular/router';
 import {filter} from 'rxjs';
 import {NgIconComponent} from '@ng-icons/core';
 import {MediaDTO} from '../../../../../common/entities/MediaDTO';
+import {NotificationService} from '../../../model/notification.service';
 import {UIActionAfter} from '../../../../../common/entities/extension/IClientUIConfig';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
@@ -13,15 +14,24 @@ import type {ClientExtensionAction} from '../../extension/extension.service';
 import {ExtensionActionService} from '../../extension/extension-action.service';
 import {ActionIconComponent} from '../../extension/action-icon/action-icon.component';
 import {MediaShareService} from '../media-share/media-share.service';
-import {SelectionService} from './selection.service';
+import {SelectionItem, SelectionService} from './selection.service';
 import {DragSelect} from './drag-select';
 
 /**
- * The floating bar of the selection mode (see SelectionService): the number of selected media, select all,
- * share (the photos without their location) and the actions of extensions with the `selection` placement.
+ * The floating bar of the selection mode (see SelectionService): the number of selected media and folders, select all,
+ * share (the photos without their location) and the actions of extensions with the `selection` placement
+ * (the server adds the media of the selected folders).
  * With a mouse it also starts the mode (Select); touch screens start it with a long press on a tile, see DragSelect.
- * The page that shows it gives its media, see {@link media}.
+ * The page that shows it gives its items, see {@link items}.
  */
+/** An action of the bar with what it runs on. */
+interface SelectionActionRow {
+  action: ClientExtensionAction;
+  key: string;
+  media: MediaDTO[];
+  directories: string[];
+}
+
 @Component({
   selector: 'app-selection-bar',
   templateUrl: './selection-bar.component.html',
@@ -35,23 +45,28 @@ export class SelectionBarComponent implements OnInit, OnDestroy {
   private authService = inject(AuthenticationService);
   private extensionService = inject(ExtensionService);
   private extensionActionService = inject(ExtensionActionService);
+  private notification = inject(NotificationService);
 
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  /** All the media of the page (also those out of the screen), in their order: "select all" and the drag selection work on them. */
-  readonly media = input.required<() => MediaDTO[]>();
+  /** All the items of the page (also those out of the screen), in their order: "select all" and the drag selection work on them. */
+  readonly items = input.required<() => SelectionItem[]>();
   /** The page can select all its media (the timeline can't: it loads month by month). */
   readonly canSelectAll = input(true);
   /** An action ran on the selection; its `after` says if the page should reload. */
   readonly changed = output<UIActionAfter>();
 
   readonly canSelect = computed((): boolean => this.authService.isAuthorized(UserRoles.User));
-  /** The actions of the bar, with the selected media each one runs on (those that match its `when`). */
-  readonly actions = computed((): { action: ClientExtensionAction, key: string, media: ReturnType<SelectionService['media']> }[] => {
+  /**
+   * The actions of the bar, with the selected media each one runs on (those that match its `when`);
+   * the selected folders go to all of them, the server keeps the media that match.
+   */
+  readonly actions = computed((): SelectionActionRow[] => {
     const role = this.authService.user()?.role;
     const media = this.selection.media();
+    const directories = this.selection.directories();
     return this.extensionService.selectionActions().map(action => ({
-      action, key: action.extensionId + '/' + action.id,
+      action, key: action.extensionId + '/' + action.id, directories,
       media: media.filter(m => ExtensionActionUtils.matchesWhen(action.when, m, role))
     }));
   });
@@ -85,13 +100,13 @@ export class SelectionBarComponent implements OnInit, OnDestroy {
 
   /**
    * True if the page of this bar is shown (a page kept for the back button stays in memory with its bar, out of the document):
-   * it then gives its media to the selection.
+   * it then gives its items to the selection.
    */
   private claim(): boolean {
     if (!this.host.nativeElement.isConnected) {
       return false;
     }
-    this.selection.setSource(this.media());
+    this.selection.setSource(this.items());
     return true;
   }
 
@@ -113,14 +128,17 @@ export class SelectionBarComponent implements OnInit, OnDestroy {
   }
 
   async onShare(): Promise<void> {
+    if (!this.share.ready() && this.selection.directories().length > 0) {
+      this.notification.info($localize`Folders are not shared: select their photos to share them.`);
+    }
     const shared = this.share.ready() ? await this.share.sendReady() : await this.share.share(this.selection.media());
     if (shared) {
       this.selection.stop();
     }
   }
 
-  runAction(row: { action: ClientExtensionAction, media: ReturnType<SelectionService['media']> }): void {
-    this.extensionActionService.clickSelection(row.action, row.media, () => {
+  runAction(row: SelectionActionRow): void {
+    this.extensionActionService.clickSelection(row.action, row.media, row.directories, () => {
       this.selection.stop();
       this.changed.emit(row.action.action?.after ?? 'none');
     }).catch(console.error);

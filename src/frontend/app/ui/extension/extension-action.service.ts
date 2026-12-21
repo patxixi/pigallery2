@@ -16,7 +16,7 @@ import {ExtensionActionHelper} from './extension-action.helper';
  */
 export type ExtensionActionModalData =
   { action: ClientExtensionAction, media: MediaDTO } |
-  { action: ClientExtensionAction, selection: MediaDTO[], done: () => void } |
+  { action: ClientExtensionAction, selection: MediaDTO[], directories: string[], done: () => void } |
   { action: ClientExtensionGalleryAction, content: UIGallerySectionData };
 
 type FieldValue = string | number | boolean;
@@ -61,13 +61,14 @@ export class ExtensionActionService {
   }
 
   /**
-   * Like {@link click}, for the selection mode: it runs on all the media (those that match the action's `when`, see the caller).
+   * Like {@link click}, for the selection mode: it runs on all the media (those that match the action's `when`, see the caller)
+   * and on the media of the folders (the server adds those that match).
    * The popup always opens: without a form or an element it asks to confirm, as many media may change at once.
    * @param done - called once the action succeeded, before its `after`
    */
-  public async clickSelection(action: ClientExtensionAction, media: MediaDTO[], done: () => void): Promise<void> {
-    if (media.length > 0) {
-      await this.open({action, selection: media, done});
+  public async clickSelection(action: ClientExtensionAction, media: MediaDTO[], directories: string[], done: () => void): Promise<void> {
+    if (media.length > 0 || directories.length > 0) {
+      await this.open({action, selection: media, directories, done});
     }
   }
 
@@ -136,7 +137,7 @@ export class ExtensionActionService {
     const mediaPath = (m: MediaDTO): string => Utils.concatUrls(m.directory.path, m.directory.name, m.name);
     const body: UIActionRequestBody | UIGalleryActionRequestBody =
       'media' in modal ? {items: [mediaPath(modal.media)], data} :
-        'selection' in modal ? {items: modal.selection.map(mediaPath), data} :
+        'selection' in modal ? {items: modal.selection.map(mediaPath), directories: modal.directories, data} :
           ExtensionActionHelper.galleryRequestBody(modal.content, data);
     await this.networkService.postJson(ExtensionActionUtils.actionPath(action.extensionId, action.id), body);
     this.notificationService.success($localize`Action completed successfully`);

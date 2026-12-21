@@ -28,11 +28,11 @@ import {SearchQueryParserService} from '../gallery/search/search-query-parser.se
 import {Utils} from '../../../../common/Utils';
 import {UIActionAfter} from '../../../../common/entities/extension/IClientUIConfig';
 import {SelectionBarComponent} from '../gallery/selection/selection-bar.component';
-import {SelectionService} from '../gallery/selection/selection.service';
+import {SelectionItem, SelectionService} from '../gallery/selection/selection.service';
 
 interface Tile {
   media: MediaDTO;
-  path: string;      // relative to the media folder: the selection mode knows the tile by it
+  key: string;       // the selection mode knows the tile by it, see SelectionService.mediaKey
   src: string;
   video: boolean;
 }
@@ -433,7 +433,7 @@ export class TimelineComponent implements OnInit, OnDestroy {
       }
       byDay.get(key)!.push({
         media: md,
-        path: SelectionService.path(md),
+        key: SelectionService.mediaKey(md),
         src: this.thumbnail(md),
         video: MediaDTOUtils.isVideo(md),
       });
@@ -446,8 +446,8 @@ export class TimelineComponent implements OnInit, OnDestroy {
   }
 
   /** What the selection mode can select: the media of the loaded months, in their order. */
-  public readonly selectableMedia = (): MediaDTO[] =>
-    this.months.flatMap(m => m.days.flatMap(d => d.tiles?.map(t => t.media) ?? []));
+  public readonly selectableItems = (): SelectionItem[] =>
+    this.months.flatMap(m => m.days.flatMap(d => d.tiles?.map(t => SelectionService.mediaItem(t.media)) ?? []));
 
   /** An action ran on the selection: show its changes, at the same place. */
   public onSelectionChanged(after: UIActionAfter): void {

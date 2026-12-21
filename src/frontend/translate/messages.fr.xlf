@@ -9099,10 +9099,6 @@
         <source>No photos yet.</source>
         <target>Aucune photo pour le moment.</target>
       </trans-unit>
-      <trans-unit id="3167052843171249225" datatype="html">
-        <source>Selection: <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.subject.name }}"/> media<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></source>
-        <target>Sélection : <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.subject.name }}"/> média(s)<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></target>
-      </trans-unit>
       <trans-unit id="3457343379916157948" datatype="html">
         <source>Send <x id="INTERPOLATION" equiv-text="{{ files.length }}"/></source>
         <target>Envoyer <x id="INTERPOLATION" equiv-text="{{ files.length }}"/></target>
@@ -9130,6 +9126,26 @@
       <trans-unit id="8939352924121494899" datatype="html">
         <source>Sharing failed: <x id="message" equiv-text="errorMessage(e)"/></source>
         <target>Échec du partage : <x id="message" equiv-text="errorMessage(e)"/></target>
+      </trans-unit>
+      <trans-unit id="1080849073294030101" datatype="html">
+        <source><x id="COUNT" equiv-text="modal.selection.length"/> media</source>
+        <target><x id="COUNT" equiv-text="modal.selection.length"/> média(s)</target>
+      </trans-unit>
+      <trans-unit id="1697628140940467561" datatype="html">
+        <source><x id="INTERPOLATION" equiv-text="{{ selection.media().length }}"/> media, <x id="INTERPOLATION_1" equiv-text="{{ selection.directories().length }}"/> folder(s)</source>
+        <target><x id="INTERPOLATION" equiv-text="{{ selection.media().length }}"/> média(s), <x id="INTERPOLATION_1" equiv-text="{{ selection.directories().length }}"/> dossier(s)</target>
+      </trans-unit>
+      <trans-unit id="7787285254584797372" datatype="html">
+        <source>Folders are not shared: select their photos to share them.</source>
+        <target>Les dossiers ne sont pas partagés : sélectionnez leurs photos pour les partager.</target>
+      </trans-unit>
+      <trans-unit id="8063114744225748905" datatype="html">
+        <source><x id="COUNT" equiv-text="modal.selection.length"/> media and all the media of <x id="FOLDERS" equiv-text="modal.directories.length"/> folder(s)</source>
+        <target><x id="COUNT" equiv-text="modal.selection.length"/> média(s) et tous les médias de <x id="FOLDERS" equiv-text="modal.directories.length"/> dossier(s)</target>
+      </trans-unit>
+      <trans-unit id="8631258551701584754" datatype="html">
+        <source>Selection: <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.subject.name }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></source>
+        <target>Sélection : <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.subject.name }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></target>
       </trans-unit>
     </body>
   </file>

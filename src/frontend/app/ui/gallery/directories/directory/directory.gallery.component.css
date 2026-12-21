@@ -72,3 +72,20 @@ a:hover .photo-container {
   width: 180px;
   white-space: normal;
 }
+
+a.selected {
+  outline: 4px solid var(--bs-primary, #1c7ed6);
+  outline-offset: -4px;
+}
+
+.selected-check {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 5;
+  font-size: 26px;
+  color: var(--bs-primary, #1c7ed6);
+  background: #fff;
+  border-radius: 50%;
+  pointer-events: none;
+}

@@ -18,6 +18,9 @@ import {MediaDTOUtils} from '../../../../common/entities/MediaDTO';
 import {PersonDTO} from '../../../../common/entities/PersonDTO';
 import {AlbumBaseDTO} from '../../../../common/entities/album/AlbumBaseDTO';
 import {UserRoles} from '../../../../common/entities/UserDTO';
+import {DatabaseType} from '../../../../common/config/Enums';
+import {GalleryManager} from '../../database/GalleryManager';
+import {DiskManager} from '../../fileaccess/DiskManager';
 
 /** The most media a gallery helper or repository call takes at once. */
 const LIMIT = 1000;
@@ -99,6 +102,44 @@ export class ExtensionGallery implements IExtensionGallery {
       dir.media = dir.media.filter(m => !MediaDTOUtils.isVideo(m));
     }
     return dir;
+  }
+
+  /**
+   * The media of the directory and of all the directories below it that the session may see (projection, allow and block lists),
+   * from the DB only, by path. Not part of the extension API: the selection mode sends whole directories to an action.
+   * @param limit - at most this many plus one, so the caller can tell that there are more
+   */
+  public async getMediaBelow(session: ExtensionSession, path: string, limit: number): Promise<MediaEntity[]> {
+    const context = ExtensionSessions.unwrap(session);
+    const dirPath = typeof path === 'string' ? ProjectPath.normalizeRequestPath(path) : null;
+    // outside the media folder, missing and not available look the same, so paths can't be probed
+    if (dirPath === null || await context.directoryAccess.getAccess(dirPath) === DirectoryAccessTypes.none) {
+      throw new ExtensionError(404, 'Directory not found: ' + path);
+    }
+    const connection = await SQLConnection.getConnection();
+    const qb = connection.getRepository(MediaEntity).createQueryBuilder('media')
+      .innerJoinAndSelect('media.directory', 'directory');
+    const p = GalleryManager.parseRelativeDirPath(dirPath);
+    const root = GalleryManager.parseRelativeDirPath('.');
+    if (p.name !== root.name || p.parent !== root.parent) {
+      const childrenPath = DiskManager.pathFromParent({path: p.parent, name: p.name});
+      qb.where(new Brackets(b => {
+        b.where('(directory.name = :dirName AND directory.path = :dirParent)', {dirName: p.name, dirParent: p.parent});
+        if (Config.Database.type === DatabaseType.mysql) {
+          b.orWhere('directory.path LIKE :childrenPath', {childrenPath: childrenPath.replace(/[\\%_]/g, '\\$&') + '%'});
+        } else {
+          b.orWhere('directory.path GLOB :childrenPath', {childrenPath: childrenPath.replace(/[[*?]/g, '[$&]') + '*'});
+        }
+      }));
+    }
+    // the directory itself may only lead to available ones below it: the lists apply to the directory of each media
+    context.directoryAccess.filterDirectoryQuery(qb, 'directory');
+    if (context.projectionQuery) {
+      qb.andWhere(context.projectionQuery);
+    }
+    const media = await qb.orderBy('directory.path').addOrderBy('directory.name').addOrderBy('media.name')
+      .limit(limit + 1).getMany();
+    return Config.Media.Video.enabled === false ? media.filter(m => !MediaDTOUtils.isVideo(m)) : media;
   }
 
   public async getPersons(session: ExtensionSession): Promise<PersonDTO[]> {

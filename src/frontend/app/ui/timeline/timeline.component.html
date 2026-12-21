@@ -34,10 +34,10 @@
                      [style.grid-auto-rows.px]="tileSize()">
                   @for (t of d.tiles; track t.media.id) {
                     <a class="tile" role="button" tabindex="0"
-                       [attr.data-selection]="t.path" [class.selected]="selection.active() && selection.hasPath(t.path)"
+                       [attr.data-selection]="t.key" [class.selected]="selection.active() && selection.hasKey(t.key)"
                        [attr.title]="t.media.name" (click)="open(m, t, $event)" (keydown.enter)="open(m, t)">
                       <img [src]="t.src" loading="lazy" decoding="async" alt="">
-                      @if (selection.active() && selection.hasPath(t.path)) {
+                      @if (selection.active() && selection.hasKey(t.key)) {
                         <ng-icon class="selected-check" name="ionCheckmarkCircle" aria-hidden="true" />
                       }
                       @if (t.video) {
@@ -75,4 +75,4 @@
 </app-frame>
 
 <!-- the selection mode: several photos at once -->
-<app-selection-bar [media]="selectableMedia" [canSelectAll]="false" (changed)="onSelectionChanged($event)" />
+<app-selection-bar [items]="selectableItems" [canSelectAll]="false" (changed)="onSelectionChanged($event)" />

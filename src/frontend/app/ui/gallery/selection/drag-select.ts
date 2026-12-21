@@ -2,7 +2,7 @@ import {SelectionService} from './selection.service';
 
 /**
  * The gestures of the selection mode on the tiles of the grid and the timeline (found by their `data-selection` attribute,
- * the path of their media, see {@link SelectionService.path}):
+ * the key of their media or folder, see {@link SelectionService.mediaKey}):
  * - In the selection mode a tap (or click) on a tile selects or unselects it instead of opening it.
  * - Dragging that starts HORIZONTALLY on a tile selects, like Photos on iPhone: every tile between the first one and the one
  *   under the finger (in page order) takes the opposite state of the first one; the tiles that leave the range get their state back.
@@ -19,17 +19,17 @@ export class DragSelect {
   private static readonly SLOP = 10;
   /** The band (px) at the top and bottom of the screen where a drag scrolls by itself. */
   private static readonly EDGE = 70;
-  private start: { x: number, y: number, path: string, pointerId: number, held: boolean } | null = null;
+  private start: { x: number, y: number, key: string, pointerId: number, held: boolean } | null = null;
   private dragging = false;
   private target = false;
   private before = new Set<string>();
   private last: { x: number, y: number } | null = null;
-  // the page's media in their order, by path, and the range selected by the last move of the drag
+  // the page's items in their order, by key, and the range selected by the last move of the drag
   private order = new Map<string, number>();
-  private paths: string[] = [];
+  private keys: string[] = [];
   private previous: [number, number] | null = null;
   private readonly listeners: [string, (e: Event) => void][] = [];
-  private press: { x: number, y: number, path: string, pointerId: number, timer: number } | null = null;
+  private press: { x: number, y: number, key: string, pointerId: number, timer: number } | null = null;
   // a long press happened: the tap that ends it must not toggle the tile again
   private pressed = false;
   private lastPointerType: string | null = null;
@@ -57,7 +57,7 @@ export class DragSelect {
     return null;
   }
 
-  private static path(tile: HTMLElement): string {
+  private static key(tile: HTMLElement): string {
     return tile.dataset['selection'] ?? '';
   }
 
@@ -114,11 +114,11 @@ export class DragSelect {
     // the tile's link must not open the media
     e.preventDefault();
     e.stopPropagation();
-    const path = DragSelect.path(t);
-    if (this.selection.endsDrag(path)) {
+    const key = DragSelect.key(t);
+    if (this.selection.endsDrag(key)) {
       return; // the end of a drag or a long press
     }
-    this.selection.set(new Map([[path, !this.selection.hasPath(path)]]));
+    this.selection.set(new Map([[key, !this.selection.hasKey(key)]]));
   }
 
   private onDown(e: PointerEvent): void {
@@ -139,7 +139,7 @@ export class DragSelect {
       return;
     }
     const t = DragSelect.tile(e.target);
-    this.start = t ? {x: e.clientX, y: e.clientY, path: DragSelect.path(t), pointerId: e.pointerId, held: false} : null;
+    this.start = t ? {x: e.clientX, y: e.clientY, key: DragSelect.key(t), pointerId: e.pointerId, held: false} : null;
     this.dragging = false;
   }
 
@@ -150,7 +150,7 @@ export class DragSelect {
       return;
     }
     this.press = {
-      x: e.clientX, y: e.clientY, path: DragSelect.path(t), pointerId: e.pointerId,
+      x: e.clientX, y: e.clientY, key: DragSelect.key(t), pointerId: e.pointerId,
       timer: window.setTimeout(() => this.longPress(), DragSelect.LONG_PRESS_MS)
     };
   }
@@ -166,14 +166,14 @@ export class DragSelect {
     if (!this.press) {
       return;
     }
-    const {x, y, path, pointerId} = this.press;
+    const {x, y, key, pointerId} = this.press;
     this.cancelPress();
     this.pressed = true;
-    this.start = {x, y, path, pointerId, held: true};
+    this.start = {x, y, key, pointerId, held: true};
     this.dragging = false;
     navigator.vibrate?.(20);
     this.selection.start();
-    this.selection.set(new Map([[path, true]]));
+    this.selection.set(new Map([[key, true]]));
   }
 
   private onMove(e: PointerEvent): void {
@@ -195,10 +195,10 @@ export class DragSelect {
         return;
       }
       this.dragging = true;
-      this.before = this.selection.paths();
+      this.before = this.selection.keys();
       this.previous = null;
       // after a long press its tile is already selected: the drag selects too
-      this.target = this.start.held || !this.selection.hasPath(this.start.path);
+      this.target = this.start.held || !this.selection.hasKey(this.start.key);
       try {
         document.documentElement.setPointerCapture(e.pointerId);
       } catch {
@@ -213,21 +213,21 @@ export class DragSelect {
   }
 
   /**
-   * Selects from the first tile to the current one, in the order of the page's media (the grid only renders the rows near the screen),
+   * Selects from the first tile to the current one, in the order of the page's items (the grid only renders the rows near the screen),
    * and gives the tiles that left the range their state from before the drag.
    */
   private range(current: HTMLElement | null): void {
     if (!current || !this.start) {
       return;
     }
-    let i0 = this.order.get(this.start.path);
-    let i1 = this.order.get(DragSelect.path(current));
+    let i0 = this.order.get(this.start.key);
+    let i1 = this.order.get(DragSelect.key(current));
     if (i0 === undefined || i1 === undefined) {
       // the page may have loaded more media since (e.g. the timeline loads month by month)
-      this.order = new Map(this.selection.pageMedia().map((m, i) => [SelectionService.path(m), i]));
-      this.paths = [...this.order.keys()];
-      i0 = this.order.get(this.start.path);
-      i1 = this.order.get(DragSelect.path(current));
+      this.order = new Map(this.selection.pageItems().map((item, i) => [item.key, i]));
+      this.keys = [...this.order.keys()];
+      i0 = this.order.get(this.start.key);
+      i1 = this.order.get(DragSelect.key(current));
       if (i0 === undefined || i1 === undefined) {
         return;
       }
@@ -236,11 +236,11 @@ export class DragSelect {
     const changes = new Map<string, boolean>();
     if (this.previous) {
       for (let i = this.previous[0]; i <= this.previous[1]; i++) {
-        changes.set(this.paths[i], this.before.has(this.paths[i]));
+        changes.set(this.keys[i], this.before.has(this.keys[i]));
       }
     }
     for (let i = a; i <= b; i++) {
-      changes.set(this.paths[i], this.target);
+      changes.set(this.keys[i], this.target);
     }
     this.previous = [a, b];
     this.selection.set(changes);
@@ -267,7 +267,7 @@ export class DragSelect {
       this.pressed = false;
       // the browser's click lands on the tile under the finger (with the pointer captured, maybe not the event's target)
       const t = DragSelect.under(e.clientX, e.clientY);
-      this.selection.dragEnded(t ? DragSelect.path(t) : null);
+      this.selection.dragEnded(t ? DragSelect.key(t) : null);
     }
     this.start = null;
     this.dragging = false;
