@@ -9,6 +9,26 @@ import {Utils} from '../../../common/Utils';
 import {FaceRegion} from '../../../common/entities/PhotoDTO';
 import {MediaDTOUtils} from '../../../common/entities/MediaDTO';
 import {MediaEntity} from './enitites/MediaEntity';
+import {Config} from '../../../common/config/private/Config';
+import {ProjectPath} from '../../ProjectPath';
+import {Logger} from '../../Logger';
+import {promises as fsp} from 'node:fs';
+import * as path from 'node:path';
+
+const LOG_TAG = '[PersonManager]';
+
+/**
+ * A face of the person that can be the portrait (see PersonManager.pickSample)
+ */
+export interface SampleCandidate {
+  id: number;
+  rating: number | null;
+  date: number;
+  faces: string | FaceRegion[] | null;
+  width?: number;
+  height?: number;
+  path?: string; // relative to the media folder
+}
 
 /**
  * A person on a media, see PersonJunctionTable
@@ -189,6 +209,134 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
       .getMany();
   }
 
+  private static readonly CLOSE_UP_RATIO = 0.35;
+  private static readonly MIN_FACE_SIDE = 200;
+  private static readonly NEIGHBOUR_SHARE = 0.3;
+  public static readonly SAMPLES_FILE = 'person-samples.json';
+
+  /**
+   * Picks the face shown as the person's portrait. A path listed for the
+   * person in <dbFolder>/person-samples.json wins (written by an external
+   * face analysis, see README). Otherwise: best rated, then a usable face
+   * (whole face with its margin inside the photo, at most a sliver of another
+   * face in the crop, not a close-up, at least 200 px), then the largest face,
+   * then the newest.
+   */
+  public static pickSample(candidates: SampleCandidate[], personName: string, preferredPath?: string): number | null {
+    const margin = Config.Media.Photo.personFaceMargin / 2;
+    let best: { id: number, key: number[] } | null = null;
+    for (const c of candidates) {
+      let faces: FaceRegion[] = [];
+      try {
+        faces = (typeof c.faces === 'string' ? JSON.parse(c.faces) as FaceRegion[] : c.faces) || [];
+      } catch {
+        // unreadable faces: area 0
+      }
+      const face = faces.find(f => f.name === personName);
+      const box = face?.box;
+      const area = box ? box.width * box.height : 0;
+      let framed = false;
+      let alone = false;
+      let closeUp = true;
+      if (box && c.width && c.height) {
+        const cut = {
+          left: box.left - box.width * margin,
+          top: box.top - box.height * margin,
+          right: box.left + box.width * (1 + margin),
+          bottom: box.top + box.height * (1 + margin),
+        };
+        framed = cut.left >= 0 && cut.top >= 0 && cut.right <= c.width && cut.bottom <= c.height;
+        // a sliver of a neighbour's face in the crop is fine
+        alone = !faces.some(f => {
+          if (f === face || !f.box) {
+            return false;
+          }
+          const w = Math.min(cut.right, f.box.left + f.box.width) - Math.max(cut.left, f.box.left);
+          const h = Math.min(cut.bottom, f.box.top + f.box.height) - Math.max(cut.top, f.box.top);
+          return w > 0 && h > 0 && w * h > PersonManager.NEIGHBOUR_SHARE * f.box.width * f.box.height;
+        });
+        closeUp = Math.max(box.width / c.width, box.height / c.height) > PersonManager.CLOSE_UP_RATIO;
+      }
+      const usable = framed && alone && !closeUp && area >= PersonManager.MIN_FACE_SIDE * PersonManager.MIN_FACE_SIDE;
+      const preferred = !!preferredPath && !!box && c.path === preferredPath;
+      const key = [+preferred, c.rating || 0, +usable, +(framed && alone), +framed, area, Number(c.date) || 0];
+      if (!best || PersonManager.compareKeys(key, best.key) > 0) {
+        best = {id: c.id, key};
+      }
+    }
+    return best ? best.id : null;
+  }
+
+  private static compareKeys(a: number[], b: number[]): number {
+    for (let i = 0; i < a.length; ++i) {
+      if (a[i] !== b[i]) {
+        return a[i] - b[i];
+      }
+    }
+    return 0;
+  }
+
+  /**
+   * Optional {"person name": "dir/sub/photo.jpg"} in the database folder,
+   * paths relative to the media folder.
+   */
+  private static async loadPreferredSamples(): Promise<Record<string, string>> {
+    try {
+      return JSON.parse(await fsp.readFile(path.join(ProjectPath.DBFolder, PersonManager.SAMPLES_FILE), 'utf8')) as Record<string, string> || {};
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        Logger.warn(LOG_TAG, 'Ignoring ' + PersonManager.SAMPLES_FILE + ': ' + (e as Error).message);
+      }
+      return {};
+    }
+  }
+
+  /**
+   * The portraits of a batch of persons (see pickSample): one query per
+   * person, so only the faces of one person are in memory at a time.
+   */
+  private static async pickSamples(session: SessionContext, personIds: number[]): Promise<Record<number, number>> {
+    const connection = await SQLConnection.getConnection();
+    const preferred = await PersonManager.loadPreferredSamples();
+    const persons = await connection.getRepository(PersonEntry).createQueryBuilder('person')
+      .select(['person.id', 'person.name']).where('person.id IN (:...personIds)', {personIds}).getMany();
+    const samples: Record<number, number> = {};
+    for (const person of persons) {
+      const qb = connection
+        .getRepository(PersonJunctionTable)
+        .createQueryBuilder('pjt')
+        .innerJoin('pjt.media', 'media')
+        .leftJoin('media.directory', 'directory')
+        .where('pjt.person = :personId', {personId: person.id})
+        .andWhere('pjt.hasThumbnail = :hasThumbnail', {hasThumbnail: true});
+      if (session.projectionQuery) {
+        qb.andWhere(session.projectionQuery);
+      }
+      const rows = await qb
+        .select('pjt.id', 'id')
+        .addSelect('media.metadata.rating', 'rating')
+        .addSelect('media.metadata.creationDate', 'date')
+        .addSelect('media.metadata.faces', 'faces')
+        .addSelect('media.metadata.size.width', 'width')
+        .addSelect('media.metadata.size.height', 'height')
+        .addSelect('directory.path', 'dirPath')
+        .addSelect('directory.name', 'dirName')
+        .addSelect('media.name', 'name')
+        .getRawMany<{
+          id: string, rating: number | null, date: number, faces: string | null, width: number,
+          height: number, dirPath: string, dirName: string, name: string
+        }>();
+      const best = PersonManager.pickSample(rows.map(r => ({
+        id: parseInt(r.id, 10), rating: r.rating, date: r.date, faces: r.faces, width: r.width, height: r.height,
+        path: path.posix.join(r.dirPath || '', r.dirName || '', r.name)
+      })), person.name, preferred[person.name]);
+      if (best !== null) {
+        samples[person.id] = best;
+      }
+    }
+    return samples;
+  }
+
   private async updateCacheForAll(session: SessionContext): Promise<void> {
     const connection = await SQLConnection.getConnection();
     const projectionKey = session.user.projectionKey;
@@ -247,10 +395,9 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
       for (const r of rows) {
         const personId = parseInt(r.personId, 10);
         counts[personId] = parseInt(r.faceCount, 10);
-        if (Number(r.hasThumbnail) === 1) {
-          topSamples[personId] = parseInt(r.faceId, 10);
-        }
       }
+      // Fork: the portrait follows pickSample (largest usable face, person-samples.json), not only rating and date
+      Object.assign(topSamples, await PersonManager.pickSamples(session, personIds));
 
       // Batch upsert cache entries to minimize DB transactions
       const cacheRepo = connection.getRepository(ProjectedPersonCacheEntity);
