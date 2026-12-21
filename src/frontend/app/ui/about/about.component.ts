@@ -12,9 +12,11 @@ import {RouterLink} from '@angular/router';
 import {QueryService} from '../../model/query.service';
 import {Config} from '../../../../common/config/public/Config';
 import {ClientServiceConfig} from '../../../../common/config/public/ClientConfig';
+import {ForkInfo} from '../../../../common/ForkInfo';
 
 /**
- * What PiGallery2 is and how to support it. Only admins see the running version (see BuildInfoDTO).
+ * What PiGallery2 is and how to support it, and that this build is a fork (see ForkInfo).
+ * Only admins see the running version (see BuildInfoDTO).
  */
 @Component({
   selector: 'app-about',
@@ -32,14 +34,15 @@ export class AboutComponent implements OnInit {
   readonly isAdmin = this.authService.isAdmin;
   readonly hideSponsorLinks = Config.Server.hideSponsorLinks;
   readonly releasesUrl = ReleaseNotesService.ReleasesUrl;
+  readonly fork = ForkInfo;
   // PiGallery2's own icon, also when the gallery has a custom one (Server.svgIcon)
   readonly appIcon = new ClientServiceConfig().svgIcon;
   readonly build = computed(() => this.releaseNotesService.notes()?.build ?? null);
   readonly hasNotes = computed((): boolean => !!this.releaseNotesService.notes()?.notes);
-  // shortened like GitHub does
+  // shortened like GitHub does; a commit of the fork, not of the official repository
   readonly commit = computed((): { short: string, url: string } | null => {
     const hash = this.build()?.buildCommitHash;
-    return hash ? {short: hash.substring(0, 7), url: 'https://github.com/bpatrik/pigallery2/commit/' + hash} : null;
+    return hash ? {short: hash.substring(0, 7), url: ForkInfo.commitUrl(hash)} : null;
   });
   // e.g.: Node.js v22.11.0 · linux/arm64 · Docker
   readonly runtime = computed((): string => {
@@ -53,7 +56,9 @@ export class AboutComponent implements OnInit {
       return '';
     }
     return [
-      'PiGallery2 v' + build.appVersion,
+      'PiGallery2 v' + build.appVersion + ' (modified version: fork ' + ForkInfo.name + ', not the official release)',
+      'Fork: ' + ForkInfo.url,
+      build.buildBranch ? 'Branch: ' + build.buildBranch : null,
       build.buildCommitHash ? 'Commit: ' + build.buildCommitHash : null,
       build.buildTime ? 'Built at: ' + build.buildTime : null,
       'Runs on: ' + this.runtime(),

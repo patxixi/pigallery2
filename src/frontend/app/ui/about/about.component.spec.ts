@@ -15,13 +15,13 @@ import {appIcons} from '../../icons';
 
 describe('AboutComponent', () => {
   const releaseNotes: ReleaseNotesDTO = {
-    build: {appVersion: '3.8.0', buildTime: '2026-11-16T10:00:00.000Z', buildCommitHash: 'abc1234def5678',
+    build: {appVersion: '3.8.0', buildTime: '2026-11-16T10:00:00.000Z', buildCommitHash: 'abc1234def5678', buildBranch: 'v4/core',
       upTime: '2026-11-16T12:00:00.000Z', isDocker: true, nodeVersion: 'v22.11.0', platform: 'linux/arm64'},
     notes: '## Main new features',
     seenVersion: '3.8.0'
   };
 
-  const render = async (admin: boolean): Promise<{ el: HTMLElement, open: ReturnType<typeof vi.fn> }> => {
+  const render = async (admin: boolean): Promise<{ el: HTMLElement, open: ReturnType<typeof vi.fn>, component: AboutComponent }> => {
     const open = vi.fn();
     TestBed.configureTestingModule({
       providers: [
@@ -42,7 +42,7 @@ describe('AboutComponent', () => {
     });
     const fixture = TestBed.createComponent(AboutComponent);
     await fixture.whenStable();
-    return {el: fixture.nativeElement as HTMLElement, open};
+    return {el: fixture.nativeElement as HTMLElement, open, component: fixture.componentInstance};
   };
 
   it('should show the sponsor links to everyone', async () => {
@@ -60,19 +60,25 @@ describe('AboutComponent', () => {
     const {el} = await render(false);
     expect(el.querySelector('#about-version')).toBeNull();
     expect(el.textContent).not.toContain('3.8.0');
+    expect(el.textContent).not.toContain('v4/core');
   });
 
-  it('should show the version and the release notes to an admin', async () => {
-    const {el, open} = await render(true);
-    expect(el.querySelector('#about-app-version')?.textContent).toBe('v3.8.0');
-    // the commit is shortened like GitHub does
-    const commit = el.querySelector<HTMLAnchorElement>('#about-commit')!;
-    expect(commit.textContent).toBe('abc1234');
-    expect(commit.href).toBe('https://github.com/bpatrik/pigallery2/commit/abc1234def5678');
-    expect(el.querySelector('#about-build-version')?.textContent).toBe('v3.8.0');
-    expect(el.querySelector('#about-up-time')?.textContent).toContain('2026');
-    expect(el.querySelector('#about-runtime')?.textContent).toBe('Node.js v22.11.0 · linux/arm64 · Docker');
-    el.querySelector<HTMLButtonElement>('#about-whats-new')!.click();
-    expect(open).toHaveBeenCalledOnce();
+  it('should tell everyone that it is a fork, with its repository and its changes', async () => {
+    const {el} = await render(false);
+    const fork = el.querySelector('#about-fork')!;
+    expect(fork.querySelector<HTMLAnchorElement>('a[href="https://github.com/patxixi/pigallery2"]')?.textContent).toBe('patxixi/pigallery2');
+    expect(fork.querySelector<HTMLAnchorElement>('#about-fork-changes')!.href).toContain('patxixi/pigallery2/blob/');
+  });
+
+  it('should name the fork in the build info for a bug report', async () => {
+    const {component} = await render(true);
+    expect(component.bugReportText().split('\n')).toEqual([
+      'PiGallery2 v3.8.0 (modified version: fork patxixi/pigallery2, not the official release)',
+      'Fork: https://github.com/patxixi/pigallery2',
+      'Branch: v4/core',
+      'Commit: abc1234def5678',
+      'Built at: 2026-11-16T10:00:00.000Z',
+      'Runs on: Node.js v22.11.0 · linux/arm64 · Docker',
+    ]);
   });
 });

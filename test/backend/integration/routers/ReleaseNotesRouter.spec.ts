@@ -1,4 +1,5 @@
 // Only admins learn the app version: from index.html and the release notes ("What's new" popup).
+import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {DatabaseType} from '../../../../src/common/config/Enums';
@@ -74,6 +75,9 @@ describe('ReleaseNotesRouter', () => {
       expect(result.build.appVersion).to.be.a('string').and.to.equal(Config.Environment.appVersion);
       // the tests run in a git checkout: without a commit in package.json, git tells it
       expect(result.build.buildCommitHash).to.match(/^[0-9a-f]{40}$/);
+      // and the branch of the checkout (none on a detached one)
+      const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {cwd: ProjectPath.Root}).toString().trim();
+      expect(result.build.buildBranch).to.equal(branch === 'HEAD' ? null : branch);
       expect(result.notes).to.equal(fs.readFileSync(path.join(ProjectPath.Root, 'RELEASE_NOTES.md'), 'utf-8'));
       expect(result.seenVersion).to.equal(null);
     });

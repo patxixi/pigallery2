@@ -5,6 +5,8 @@ export interface BuildInfoDTO {
   appVersion: string | null;
   buildTime: string | null;
   buildCommitHash: string | null;
+  // the branch of the fork it was built from (see ForkInfo), e.g. v4/core
+  buildBranch: string | null;
   // when the server started (ISO date)
   upTime: string | null;
   isDocker: boolean;

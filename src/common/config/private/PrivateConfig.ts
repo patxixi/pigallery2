@@ -1331,6 +1331,8 @@ export class ServerEnvironmentConfig {
   buildTime: string | undefined;
   @ConfigProperty({type: 'string', volatile: true})
   buildCommitHash: string | undefined;
+  @ConfigProperty({type: 'string', volatile: true})
+  buildBranch: string | undefined;
   @ConfigProperty({type: 'boolean', volatile: true})
   isDocker: boolean | undefined;
 }

@@ -9,6 +9,7 @@ export class BuildInfo {
   public static readonly ReleaseNotesFile = 'RELEASE_NOTES.md';
   // undefined: not looked up yet
   private static gitCommit: string | null | undefined;
+  private static gitBranch: string | null | undefined;
 
   /**
    * Only for admins (see BuildInfoDTO).
@@ -18,6 +19,7 @@ export class BuildInfo {
       appVersion: Config.Environment.appVersion ?? null,
       buildTime: Config.Environment.buildTime ?? null,
       buildCommitHash: Config.Environment.buildCommitHash || BuildInfo.getGitCommit(),
+      buildBranch: Config.Environment.buildBranch || BuildInfo.getGitBranch(),
       upTime: Config.Environment.upTime ?? null,
       isDocker: !!Config.Environment.isDocker,
       nodeVersion: process.version,
@@ -30,21 +32,36 @@ export class BuildInfo {
    * a git checkout (development, installs from source) asks git, once.
    */
   private static getGitCommit(): string | null {
-    if (BuildInfo.gitCommit !== undefined) {
-      return BuildInfo.gitCommit;
-    }
-    BuildInfo.gitCommit = null;
-    // only the app's own checkout, not a repository that happens to contain the app folder
-    if (fs.existsSync(path.join(ProjectPath.Root, '.git'))) {
-      try {
-        BuildInfo.gitCommit = child_process.execFileSync('git', ['rev-parse', 'HEAD'],
-          {cwd: ProjectPath.Root, stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000})
-          .toString().trim() || null;
-      } catch {
-        // no git installed
-      }
+    if (BuildInfo.gitCommit === undefined) {
+      BuildInfo.gitCommit = BuildInfo.git('rev-parse', 'HEAD');
     }
     return BuildInfo.gitCommit;
+  }
+
+  /**
+   * Like {@link getGitCommit}, for the branch; none on a detached checkout.
+   */
+  private static getGitBranch(): string | null {
+    if (BuildInfo.gitBranch === undefined) {
+      const branch = BuildInfo.git('rev-parse', '--abbrev-ref', 'HEAD');
+      BuildInfo.gitBranch = branch === 'HEAD' ? null : branch;
+    }
+    return BuildInfo.gitBranch;
+  }
+
+  private static git(...args: string[]): string | null {
+    // only the app's own checkout, not a repository that happens to contain the app folder
+    if (!fs.existsSync(path.join(ProjectPath.Root, '.git'))) {
+      return null;
+    }
+    try {
+      return child_process.execFileSync('git', args,
+        {cwd: ProjectPath.Root, stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000})
+        .toString().trim() || null;
+    } catch {
+      // no git installed
+      return null;
+    }
   }
 
   /**

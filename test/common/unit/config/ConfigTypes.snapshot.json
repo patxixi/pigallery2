@@ -24,6 +24,7 @@
   "Duplicates.listingLimit": "unsignedInt",
   "Environment": "config",
   "Environment.appVersion": "string",
+  "Environment.buildBranch": "string",
   "Environment.buildCommitHash": "string",
   "Environment.buildTime": "string",
   "Environment.isDocker": "boolean",

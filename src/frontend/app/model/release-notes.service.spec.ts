@@ -11,7 +11,7 @@ describe('ReleaseNotesService', () => {
   let isAdmin: WritableSignal<boolean>;
 
   const releaseNotes = (appVersion: string | null, seenVersion: string | null, notes: string | null = '## Main new features\n\n- Albums'): ReleaseNotesDTO => ({
-    build: {appVersion, buildTime: null, buildCommitHash: null, upTime: null, isDocker: false, nodeVersion: 'v22.0.0', platform: 'linux/arm64'},
+    build: {appVersion, buildTime: null, buildCommitHash: null, buildBranch: null, upTime: null, isDocker: false, nodeVersion: 'v22.0.0', platform: 'linux/arm64'},
     notes,
     seenVersion
   });

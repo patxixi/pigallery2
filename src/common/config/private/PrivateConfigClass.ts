@@ -77,10 +77,11 @@ export class PrivateConfigClass extends ServerConfig {
       ];
     }
 
-    const pkg = require('../../../../package.json') as { version?: string, buildTime?: string, buildCommitHash?: string };
+    const pkg = require('../../../../package.json') as { version?: string, buildTime?: string, buildCommitHash?: string, buildBranch?: string };
     this.Environment.appVersion = pkg.version;
     this.Environment.buildTime = pkg.buildTime;
     this.Environment.buildCommitHash = pkg.buildCommitHash;
+    this.Environment.buildBranch = pkg.buildBranch;
     this.Environment.upTime = upTime;
     this.Environment.isDocker = !!process.env['PI_DOCKER'];
   }

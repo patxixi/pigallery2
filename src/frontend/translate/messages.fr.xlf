@@ -9147,6 +9147,22 @@
         <source>Selection: <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.subject.name }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></source>
         <target>Sélection : <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.subject.name }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></target>
       </trans-unit>
+      <trans-unit id="1287115164440754910" datatype="html">
+        <source>Changes compared to the official version</source>
+        <target>Différences avec la version officielle</target>
+      </trans-unit>
+      <trans-unit id="2756919870424508169" datatype="html">
+        <source>Fork branch</source>
+        <target>Branche du fork</target>
+      </trans-unit>
+      <trans-unit id="5388351920032807299" datatype="html">
+        <source>Modified version</source>
+        <target>Version modifiée</target>
+      </trans-unit>
+      <trans-unit id="8614615550349995502" datatype="html">
+        <source>This gallery runs a modified version of PiGallery2, the fork <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;fork.url&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ fork.name }}"/><x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, not the official release. Report its bugs to the fork, not to PiGallery2.</source>
+        <target>Cette galerie utilise une version modifiée de PiGallery2, le fork <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;fork.url&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ fork.name }}"/><x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, et non la version officielle. Signalez ses bogues au fork, pas à PiGallery2.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

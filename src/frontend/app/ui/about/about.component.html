@@ -30,6 +30,18 @@
       </a>
     </nav>
 
+    <section class="card mb-3 border-warning-subtle" id="about-fork">
+      <div class="card-body">
+        <h2 class="h6 mb-2" i18n>Modified version</h2>
+        <p class="text-body-secondary small mb-2" i18n>This gallery runs a modified version of PiGallery2, the fork
+          <a [href]="fork.url" target="_blank" rel="noopener">{{ fork.name }}</a>, not the official release.
+          Report its bugs to the fork, not to PiGallery2.</p>
+        <a class="btn btn-sm btn-outline-secondary" id="about-fork-changes" [href]="fork.changesUrl" target="_blank" rel="noopener">
+          <ng-icon name="ionDocumentTextOutline" class="align-text-top me-1" /><ng-container i18n>Changes compared to the official version</ng-container>
+        </a>
+      </div>
+    </section>
+
     @if (!hideSponsorLinks) {
       <section class="card mb-3" id="about-support">
         <div class="card-body">
@@ -60,6 +72,12 @@
                 <dt i18n>Version</dt>
                 <dd id="about-build-version">v{{ build.appVersion }}</dd>
               </div>
+              @if (build.buildBranch) {
+                <div>
+                  <dt i18n>Fork branch</dt>
+                  <dd class="font-monospace" id="about-branch">{{ build.buildBranch }}</dd>
+                </div>
+              }
               @if (commit(); as commit) {
                 <div>
                   <dt i18n>Git commit</dt>

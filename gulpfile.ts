@@ -104,6 +104,19 @@ const resetAppModule = async (language: string): Promise<void> => {
   await fsp.writeFile(file, data);
 };
 
+// the branch of the release, also from a detached checkout (PG2_BUILD_BRANCH); '' if unknown
+const getBranch = (): string => {
+  if (process.env['PG2_BUILD_BRANCH']) {
+    return process.env['PG2_BUILD_BRANCH'];
+  }
+  try {
+    const branch = child_process.execSync('git rev-parse --abbrev-ref HEAD').toString().trim();
+    return branch === 'HEAD' ? '' : branch;
+  } catch (e) {
+    return '';
+  }
+};
+
 const getCommitHash = (): string => {
   try {
     return child_process.execSync('git rev-parse HEAD').toString().trim();
@@ -207,6 +220,7 @@ gulp.task('copy-package', (): any =>
           optionalDependencies: { [key: string]: string };
           buildTime: string;
           buildCommitHash: string;
+          buildBranch?: string;
         }): {
           devDependencies: { [p: string]: string };
           scripts: { [p: string]: string };
@@ -240,6 +254,7 @@ gulp.task('copy-package', (): any =>
           }
           json.buildTime = new Date().toISOString();
           json.buildCommitHash = getCommitHash();
+          json.buildBranch = getBranch();
 
           return json;
         }
