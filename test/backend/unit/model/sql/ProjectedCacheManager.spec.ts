@@ -530,6 +530,11 @@ describe('ProjectedCacheManager', (sqlHelper: DBTestHelper) => {
 
       mock.timers.setTime(day2.getTime());
 
+      // the outdated album is served right away and refreshed in the background (#1202)
+      const session2 = await adminSession();
+      expect((await om.AlbumManager.getAll(session2))[0].cache.cover.name).to.equal('day1.jpg');
+      await om.AlbumManager.waitForRefresh(session2);
+
       const albums2 = await om.AlbumManager.getAll(await adminSession());
       expect(albums2).to.have.lengthOf(1);
       expect(albums2[0].cache.itemCount).to.equal(1);
