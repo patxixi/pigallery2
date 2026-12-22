@@ -21,7 +21,6 @@ import {NotificationService} from '../../../model/notification.service';
 
 import {NgIconComponent} from '@ng-icons/core';
 import {InfoPanelLightboxComponent} from './infopanel/info-panel.lightbox.gallery.component';
-import {LightboxOpening} from '../../timeline/lightbox-opening';
 import {LightboxService} from './lightbox.service';
 import {ReloadAfterUpgradeComponent} from '../../../model/lazy-loading';
 import {Location} from '@angular/common';
@@ -50,6 +49,12 @@ export interface LightboxGrid {
   /** Renders up to this photo plus one row, scrolls it into view after render, and returns its tile.
    *  null if the photo isn't in the grid. */
   revealMedia(media: MediaDTO): Promise<LightboxGridTile | null>;
+
+  /**
+   * How the URL names a photo of this page (the `p` query param). Default: QueryService.getMediaStringId(),
+   * for the folder or the search of the content loader; a page with its own content (the timeline) names them by path.
+   */
+  mediaId?(media: MediaDTO): string;
 }
 
 @Component({
@@ -114,7 +119,7 @@ export class GalleryLightboxComponent implements OnDestroy {
   private readonly photoId = computed((): string | null => (this.queryParams()[QueryParams.gallery.photo] as string) || null);
   private readonly media = computed((): MediaDTO[] | null => this.grid()?.media() ?? null);
   private readonly indexById = computed((): Map<string, number> =>
-    new Map((this.media() ?? []).map((m, i): [string, number] => [this.queryService.getMediaStringId(m), i]))
+    new Map((this.media() ?? []).map((m, i): [string, number] => [this.mediaId(m), i]))
   );
   readonly activeIndex = computed((): number => {
     const photoId = this.photoId();
@@ -438,7 +443,7 @@ export class GalleryLightboxComponent implements OnDestroy {
     }
     // the same photo in reloaded content (e.g. after an extension's action): its new data, without an animation
     const active = this.activePhoto();
-    if (active && active.media !== media[index] && this.queryService.getMediaStringId(active.media) === id) {
+    if (active && active.media !== media[index] && this.mediaId(active.media) === id) {
       this.activePhoto.set(new GridMedia(media[index], active.renderWidth, active.renderHeight, active.rowId));
     }
   }
@@ -448,7 +453,7 @@ export class GalleryLightboxComponent implements OnDestroy {
    */
   private async showMedia(media: MediaDTO): Promise<void> {
     const navigationId = ++this.navigationId;
-    this.shownId = this.queryService.getMediaStringId(media);
+    this.shownId = this.mediaId(media);
     this.resetZoom();
     if (this.status() === LightboxStates.Closed || this.status() === LightboxStates.Closing) {
       this.revealInGrid = this.queryService.lightboxRevealsInGrid();
@@ -472,11 +477,7 @@ export class GalleryLightboxComponent implements OnDestroy {
     const openCloseId = ++this.openCloseId;
     this.status.set(LightboxStates.Opening);
     this.animating.set(true);
-    // Opened from the timeline: its tile already grew to full screen above (LightboxOpening),
-    // the lightbox opens in place under it.
-    const fromTimeline = LightboxOpening.active;
-    const photoDimension = this.calcLightBoxPhotoDimension(gridMedia.media);
-    this.animatePhoto(fromTimeline ? photoDimension : rect, photoDimension)
+    this.animatePhoto(rect, this.calcLightBoxPhotoDimension(gridMedia.media))
       .addEventListener('finish', (): void => {
         if (openCloseId !== this.openCloseId) {
           return;
@@ -484,15 +485,12 @@ export class GalleryLightboxComponent implements OnDestroy {
         this.animating.set(false);
         this.status.set(LightboxStates.Open);
       });
-    this.animateLightbox(fromTimeline ? this.fullFrame() : {...rect, top: rect.top - PageHelper.ScrollY}, this.fullFrame());
+    this.animateLightbox({...rect, top: rect.top - PageHelper.ScrollY}, this.fullFrame());
 
     // disable scroll
     this.overlayService.showOverlay('lightbox');
     this.blackCanvasOpacity.set(1.0);
     this.setActivePhoto(gridMedia);
-    if (fromTimeline) {
-      LightboxOpening.done(this.lightboxElement().nativeElement).catch(console.error);
-    }
   }
 
   /**
@@ -554,10 +552,14 @@ export class GalleryLightboxComponent implements OnDestroy {
     this.drag.set({x: 0, y: 0});
   }
 
+  private mediaId(media: MediaDTO): string {
+    return this.grid()?.mediaId?.(media) ?? this.queryService.getMediaStringId(media);
+  }
+
   private navigateToMedia(media: MediaDTO, extraParams: Params = {}): void {
     this.router
       .navigate([], {
-        queryParams: {...this.queryService.getParams({media}), ...extraParams},
+        queryParams: {...this.queryService.getParams(), [QueryParams.gallery.photo]: this.mediaId(media), ...extraParams},
         queryParamsHandling: 'merge', // keep existing params
         replaceUrl: true,
         state: this.queryService.keepLightboxState(),

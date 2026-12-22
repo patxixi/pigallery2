@@ -1,20 +1,18 @@
-import {Component, ElementRef, LOCALE_ID, OnDestroy, OnInit, inject, signal, viewChild} from '@angular/core';
+import {Component, ElementRef, LOCALE_ID, OnDestroy, OnInit, computed, inject, signal, viewChild} from '@angular/core';
 import {
   ActivatedRoute,
-  NavigationCancel,
-  NavigationEnd,
-  NavigationError,
   NavigationStart,
   ParamMap,
   Router,
   RouterLink,
 } from '@angular/router';
-import {Subscription} from 'rxjs';
+import {Subscription, map} from 'rxjs';
+import {toSignal} from '@angular/core/rxjs-interop';
 import {NgIconComponent} from '@ng-icons/core';
 import {FrameComponent} from '../frame/frame.component';
 import {TimelineService} from './timeline.service';
-import {TimelineReuseStrategy} from './timeline-reuse.strategy';
-import {LightboxOpening} from './lightbox-opening';
+import {GalleryLightboxComponent, LightboxGrid, LightboxGridTile} from '../gallery/lightbox/lightbox.gallery.component';
+import {GridMedia} from '../gallery/grid/GridMedia';
 import {MediaDTO, MediaDTOUtils} from '../../../../common/entities/MediaDTO';
 import {Media} from '../gallery/Media';
 import {QueryParams} from '../../../../common/QueryParams';
@@ -25,7 +23,6 @@ import {AuthenticationService} from '../../model/network/authentication.service'
 import {SearchQueryDTO, SearchQueryTypes, TextSearch} from '../../../../common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../../../common/SearchQueryUtils';
 import {SearchQueryParserService} from '../gallery/search/search-query-parser.service';
-import {Utils} from '../../../../common/Utils';
 import {UIActionAfter} from '../../../../common/entities/extension/IClientUIConfig';
 import {SelectionBarComponent} from '../gallery/selection/selection-bar.component';
 import {SelectionItem, SelectionService} from '../gallery/selection/selection.service';
@@ -76,7 +73,7 @@ interface YearMark {
   },
   templateUrl: './timeline.component.html',
   styleUrl: './timeline.component.css',
-  imports: [FrameComponent, NgIconComponent, RouterLink, SelectionBarComponent],
+  imports: [FrameComponent, NgIconComponent, RouterLink, SelectionBarComponent, GalleryLightboxComponent],
 })
 export class TimelineComponent implements OnInit, OnDestroy {
   private timelineService = inject(TimelineService);
@@ -98,6 +95,9 @@ export class TimelineComponent implements OnInit, OnDestroy {
   static readonly MIN_TILE_WIDE = 180;  // tablets and desktops
 
   public readonly visibleMonths = signal<MonthBlock[]>([]);
+  // the media of the loaded months, in their order: what the lightbox pages through; null before the first month loaded
+  private readonly lightboxMedia = signal<MediaDTO[] | null>(null);
+  private readonly photoParam = toSignal(this.route.queryParamMap.pipe(map(p => p.get(QueryParams.gallery.photo))), {initialValue: null});
   public readonly visibleRange = signal({from: 0, to: 0});
   public readonly totalHeight = signal(0);
   public readonly tileSize = signal(TimelineComponent.MIN_TILE);
@@ -135,9 +135,8 @@ export class TimelineComponent implements OnInit, OnDestroy {
   private restoreScroll: boolean;
   private routeSubscription: Subscription | null = null;
   private navigationSubscription: Subscription | null = null;
-  // Kept aside while a photo opened from here is shown (TimelineReuseStrategy).
-  private paused = false;
-  private pausedTop = 0;
+  // the ?q= of the shown timeline
+  private shownQuery: string | null = null;
 
   constructor() {
     const locale = inject(LOCALE_ID);
@@ -155,55 +154,22 @@ export class TimelineComponent implements OnInit, OnDestroy {
     this.piTitleService.setTitle($localize`Timeline`);
     window.addEventListener('scroll', this.onScroll, {passive: true});
     window.addEventListener('pagehide', this.onPageHide);
-    // The same component shows every filter: reload when ?q= changes.
+    // The same component shows every filter: reload when ?q= changes (not when a photo opens or changes: ?p=)
     this.routeSubscription = this.route.queryParamMap.subscribe((params: ParamMap): void => {
-      if (this.paused) {
+      this.onLightboxPhoto(params.get(QueryParams.gallery.photo));
+      const q = params.get(QueryParams.gallery.timeline.query) ?? '';
+      if (q === this.shownQuery) {
         return;
       }
-      this.show(SearchQueryUtils.parseURLifiedQuery(params.get(QueryParams.gallery.timeline.query) ?? ''))
-        .catch(console.error);
+      this.shownQuery = q;
+      this.show(SearchQueryUtils.parseURLifiedQuery(q)).catch(console.error);
     });
+    // leaving the timeline: back to it shows the same place
     this.navigationSubscription = this.router.events.subscribe((e): void => {
-      if (e instanceof NavigationStart && !this.paused && !e.url.startsWith('/timeline')) {
-        this.pause();
-      } else if ((e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError) &&
-        this.paused && this.router.url.startsWith('/timeline')) {
-        // back to it, or the navigation away did not happen
-        this.resume();
+      if (e instanceof NavigationStart && !e.url.startsWith('/timeline')) {
+        this.timelineService.setScrollY(PageHelper.ScrollY, this.filter());
       }
     });
-  }
-
-  /** Leaving the timeline: it may be kept, it must not follow the next page's scroll. */
-  private pause(): void {
-    this.paused = true;
-    this.pausedTop = this.containerTop();
-    window.removeEventListener('scroll', this.onScroll);
-  }
-
-  /**
-   * Back to the kept timeline (photo closed): as it was, where it was.
-   * The page that showed the photo may leave the DOM a few frames later:
-   * until then the timeline sits below it, so the scroll is shifted by that
-   * page's height (the timeline shows at its place from the first frame),
-   * and rendering waits for the timeline to be back in place.
-   */
-  private resume(frames = 30): void {
-    if (frames === 30) {
-      this.paused = false;
-      LightboxOpening.hide(); // back before the photo showed
-      this.piTitleService.setTitle(this.filterLabel() || $localize`Timeline`);
-    }
-    const scrollY = this.timelineService.getScrollY(this.filter());
-    const shift = this.containerTop() - this.pausedTop;
-    if (shift > 1 && frames > 0) {
-      TimelineComponent.jumpTo(scrollY + shift);
-      requestAnimationFrame((): void => this.resume(frames - 1));
-      return;
-    }
-    window.addEventListener('scroll', this.onScroll, {passive: true});
-    TimelineComponent.jumpTo(scrollY);
-    this.update();
   }
 
   /** Scrolls at once: Bootstrap makes the page scroll smoothly, which showed the timeline gliding back. */
@@ -226,6 +192,7 @@ export class TimelineComponent implements OnInit, OnDestroy {
     this.empty.set(false);
     this.months = [];
     this.visibleMonths.set([]);
+    this.lightboxMedia.set(null);
     this.dayCounts = [];
     this.totalHeight.set(0);
     let days: [string, number][];
@@ -265,7 +232,7 @@ export class TimelineComponent implements OnInit, OnDestroy {
   }
 
   onResize(): void {
-    if (!this.months.length || this.paused) {
+    if (!this.months.length) {
       return;
     }
     // Keep the month at the top of the screen in place.
@@ -443,6 +410,8 @@ export class TimelineComponent implements OnInit, OnDestroy {
     m.loaded = true;
     // a new list renders the filled month
     this.visibleMonths.update(v => [...v]);
+    this.lightboxMedia.set(this.months.flatMap(month => month.days.flatMap(d => d.tiles?.map(t => t.media) ?? [])));
+    this.onLightboxPhoto(this.photoParam());
   }
 
   /** What the selection mode can select: the media of the loaded months, in their order. */
@@ -478,36 +447,104 @@ export class TimelineComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Opens the photo in the lightbox of its month's search; closing it goes
-   * back here (history back), to the same timeline at the same place.
+   * Opens the photo in the lightbox of the timeline, zooming in from its tile; closing it (or back) shrinks it into its tile,
+   * at the same place of the timeline.
    */
   public open(m: MonthBlock, tile: Tile, event?: MouseEvent): void {
+    event?.preventDefault();
     const media = tile.media;
     if (this.selection.active()) {
       this.selection.toggle(media); // with the keyboard: a tap is handled by the selection itself
       return;
     }
-    const filter = this.filter();
-    this.timelineService.setScrollY(PageHelper.ScrollY, filter);
-    if (event?.currentTarget) {
-      LightboxOpening.show(event.currentTarget as HTMLElement,
-        media.metadata.size?.width || 1, media.metadata.size?.height || 1);
-    }
-    TimelineReuseStrategy.keepNext = true;
-    // the lightbox opens in place (not from a tile of the search page) and closes with back
-    const link = this.queryService.getLightboxLink(media, false);
-    this.router.navigate(['/search', SearchQueryUtils.urlify(TimelineService.monthQuery(m.month, filter))], {
-      queryParams: {
-        ...link.queryParams,
-        // a search result: the photo is known by its full path
-        [QueryParams.gallery.photo]: Utils.concatUrls(media.directory.path, media.directory.name, media.name),
-      },
+    this.timelineService.setScrollY(PageHelper.ScrollY, this.filter());
+    const link = this.queryService.getLightboxLink(media);
+    this.router.navigate([], {
+      queryParams: {...link.queryParams, ...this.route.snapshot.queryParams, [QueryParams.gallery.photo]: this.lightboxGrid.mediaId!(media)},
       state: link.state,
-    }).catch((e): void => {
-      TimelineReuseStrategy.keepNext = false;
-      LightboxOpening.hide();
-      console.error(e);
-    });
+    }).catch(console.error);
+  }
+
+  /**
+   * The lightbox of the timeline pages through the media of the loaded months (see onLightboxPhoto).
+   * Until the month of the photo in the URL loads (e.g. after a reload), the lightbox waits, as for a loading folder.
+   */
+  public readonly lightboxGrid: LightboxGrid = {
+    media: computed((): MediaDTO[] | null => {
+      const media = this.lightboxMedia();
+      const photo = this.photoParam();
+      return !media || (photo && !media.some(m => SelectionService.path(m) === photo)) ? null : media;
+    }),
+    mediaId: (media: MediaDTO): string => SelectionService.path(media),
+    revealMedia: (media: MediaDTO): Promise<LightboxGridTile | null> => this.revealTile(media),
+  };
+
+  /**
+   * Scrolls the tile of the media into the screen if needed (the lightbox may have paged far from it) and returns it,
+   * for the lightbox to zoom from or into it; null if its month is not loaded.
+   */
+  private async revealTile(media: MediaDTO): Promise<LightboxGridTile | null> {
+    const key = SelectionService.mediaKey(media);
+    const find = (): HTMLElement | null => this.container().nativeElement.querySelector<HTMLElement>(`[data-selection="${CSS.escape(key)}"]`);
+    let el = find();
+    const r0 = el?.getBoundingClientRect();
+    if (!el || !r0 || r0.bottom < 0 || r0.top > window.innerHeight) {
+      const place = this.placeOf(media);
+      if (!place) {
+        return null;
+      }
+      TimelineComponent.jumpTo(this.containerTop() + place.month.top + place.day.top - window.innerHeight / 3);
+      this.update();
+      // the day renders its tiles in the next frames
+      for (let i = 0; i < 10 && !(el = find()); i++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+      if (!el) {
+        return null;
+      }
+    }
+    const r = el.getBoundingClientRect();
+    return {
+      rect: {top: r.top + PageHelper.ScrollY, left: r.left, width: r.width, height: r.height},
+      gridMedia: new GridMedia(media, r.width, r.height, 0)
+    };
+  }
+
+  private placeOf(media: MediaDTO): { month: MonthBlock, day: DayBlock } | null {
+    for (const month of this.months) {
+      for (const day of month.days) {
+        if (day.tiles?.some(t => t.media === media)) {
+          return {month, day};
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The lightbox pages through the loaded months: near the first or last one, the next month (in both directions) loads.
+   */
+  private onLightboxPhoto(path: string | null): void {
+    const media = this.lightboxMedia();
+    if (path === null || !media) {
+      return;
+    }
+    const index = media.findIndex(m => SelectionService.path(m) === path);
+    if (index === -1) {
+      return;
+    }
+    const loaded = this.months.filter(m => m.loaded);
+    const place = this.placeOf(media[index]);
+    const i = place ? this.months.indexOf(place.month) : -1;
+    if (i === -1) {
+      return;
+    }
+    for (const neighbour of [this.months[i - 1], this.months[i + 1]]) {
+      if (neighbour && !neighbour.loaded && !this.requested.has(neighbour.month) &&
+        (index < 5 || index > media.length - 6 || loaded.length < 2)) {
+        this.load(neighbour);
+      }
+    }
   }
 
   // --- scrubber -----------------------------------------------------------
