@@ -14,6 +14,13 @@
     <button class="btn btn-tertiary lh-0" type="submit" aria-label="Search" i18n-aria-label>
       <ng-icon name="ionSearchOutline" />
     </button>
+    @for (button of extensionButtons(); track button) {
+      <button class="btn btn-tertiary lh-0 extension-search-button" type="button"
+        [title]="button.title" [attr.aria-label]="button.title"
+        (click)="searchWith(button)">
+        <app-extension-action-icon [svgIcon]="button.svgIcon" />
+      </button>
+    }
     <button class="btn btn-tertiary lh-0"  type="button" (click)="openSearchModal(searchModal)">
       <ng-icon size="1.2em" style="margin-left: -0.1em; margin-right: -0.1em;"
       name="ionChevronDownOutline" />

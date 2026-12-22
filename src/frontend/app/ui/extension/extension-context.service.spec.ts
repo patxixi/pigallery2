@@ -3,6 +3,7 @@ import {LOCALE_ID, signal} from '@angular/core';
 import {Router} from '@angular/router';
 import {Config} from '../../../../common/config/public/Config';
 import {ExtensionContextService} from './extension-context.service';
+import {ExtensionSearchButtonsService} from './extension-search-buttons.service';
 import {AuthenticationService} from '../../model/network/authentication.service';
 import {NetworkService} from '../../model/network/network.service';
 import {NotificationService} from '../../model/notification.service';
@@ -132,5 +133,17 @@ describe('ExtensionContextService', () => {
     expect(notification.info).toHaveBeenCalledWith('fyi');
     expect(notification.warning).toHaveBeenCalledWith('careful');
     expect(notification.error).toHaveBeenCalledWith('failed');
+  });
+
+  it('should add buttons to the search bar, with the title in the locale', () => {
+    const svgIcon = {items: '<path d="M0 0"/>'};
+    create().search.addButton({title: {en: 'Similar', de: 'Ähnlich'}, svgIcon, query: t => `similar:(${t})`});
+    const [button] = TestBed.inject(ExtensionSearchButtonsService).buttons();
+    expect(button.extensionId).toBe('my-ext');
+    expect(button.title).toBe('Ähnlich');
+    expect(button.svgIcon).toBe(svgIcon);
+    expect(button.query('lake')).toBe('similar:(lake)');
+    // @ts-expect-error a button without its query
+    expect(() => create().search.addButton({title: 'x', svgIcon})).toThrow('needs an svgIcon and a query() function');
   });
 });

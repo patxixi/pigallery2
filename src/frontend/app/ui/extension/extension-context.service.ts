@@ -9,6 +9,7 @@ import {AuthenticationService} from '../../model/network/authentication.service'
 import {NetworkService} from '../../model/network/network.service';
 import {NotificationService} from '../../model/notification.service';
 import {extensionClientEvents} from './extension-client-events';
+import {ExtensionSearchButtonsService} from './extension-search-buttons.service';
 
 /**
  * Builds the context that the client modules and elements of extensions get: the user, the language and helpers for the
@@ -22,6 +23,7 @@ export class ExtensionContextService {
   private networkService = inject(NetworkService);
   private notificationService = inject(NotificationService);
   private router = inject(Router);
+  private searchButtons = inject(ExtensionSearchButtonsService);
   private locale = inject(LOCALE_ID);
 
   /**
@@ -101,7 +103,10 @@ export class ExtensionContextService {
         warning: (text) => this.notificationService.warning(text),
         error: (text) => this.notificationService.error(text)
       },
-      events: extensionClientEvents
+      events: extensionClientEvents,
+      search: {
+        addButton: (button) => this.searchButtons.add(extensionId, button, ExtensionContextService.translate(button?.title, this.locale))
+      }
     };
   }
 

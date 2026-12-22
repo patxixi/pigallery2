@@ -800,6 +800,37 @@ export interface ExtensionClientContext {
    * Add the handlers once, in the `onInit` of a client module: they stay until the page reloads.
    */
   events: ExtensionClientEvents;
+  /** The search bar. */
+  search: {
+    /**
+     * Adds a button to the search bar, right of the app's search button: it searches the typed text in your own way,
+     * e.g. with your search term (see `SearchManager.prepareQuery` of the server events):
+     * ```ts
+     * context.search.addButton({
+     *   title: {en: 'Search similar photos', de: 'Ähnliche Fotos suchen'},
+     *   svgIcon: {items: '<path d="..."/>'},
+     *   query: (text) => `similar:(${text})`
+     * });
+     * ```
+     * Add it once, in the `onInit` of a client module: it stays until the page reloads. It shows wherever the search bar is
+     * (also on the timeline) and does nothing while the bar is empty.
+     */
+    addButton(button: ExtensionSearchButton): void;
+  };
+}
+
+/**
+ * A button of the search bar, see {@link ExtensionClientContext.search}.
+ */
+export interface ExtensionSearchButton {
+  /** Its tooltip and the name screen readers read. */
+  title: LocalizedText;
+  svgIcon: IClientSVGIconConfig;
+  /**
+   * The search to run, from the typed text (trimmed, never empty), in the syntax of the search bar; it replaces the text.
+   * @returns e.g. `similar:(${text})`; the text itself searches it as typed
+   */
+  query(text: string): string;
 }
 
 /**

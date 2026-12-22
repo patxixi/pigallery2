@@ -18,6 +18,8 @@ import {GallerySearchQueryBuilderComponent} from './query-builder/query-bulder.g
 
 import {SavedSearchPopupComponent} from '../../albums/saved-search-popup/saved-search-popup.component';
 import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
+import {ExtensionSearchButtonsService, SearchBarButton} from '../../extension/extension-search-buttons.service';
+import {ActionIconComponent} from '../../extension/action-icon/action-icon.component';
 
 @Component({
   selector: 'app-gallery-search',
@@ -29,7 +31,8 @@ import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
     GallerySearchFieldBaseComponent,
     NgIconComponent,
     GallerySearchQueryBuilderComponent,
-    SavedSearchPopupComponent
+    SavedSearchPopupComponent,
+    ActionIconComponent
 ]
 })
 export class GallerySearchComponent implements OnInit, OnDestroy {
@@ -39,6 +42,7 @@ export class GallerySearchComponent implements OnInit, OnDestroy {
   router = inject(Router);
   private modalService = inject(BsModalService);
   authenticationService = inject(AuthenticationService);
+  readonly extensionButtons = inject(ExtensionSearchButtonsService).buttons;
 
   // 'timeline': a search filters the timeline (?q=) instead of opening the search page
   readonly target = input<'search' | 'timeline'>('search');
@@ -172,6 +176,22 @@ export class GallerySearchComponent implements OnInit, OnDestroy {
     this.router
       .navigate(['/search', this.HTMLSearchQuery])
       .catch(console.error);
+  }
+
+  /** A button of an extension: its own search of the typed text. */
+  searchWith(button: SearchBarButton): void {
+    const text = this.rawSearchText().trim();
+    if (text === '') {
+      return;
+    }
+    try {
+      this.rawSearchText.set(button.query(text));
+    } catch (e) {
+      console.error(`The search bar button of the extension ${button.extensionId} failed`, e);
+      return;
+    }
+    this.validateRawSearchText();
+    this.Search();
   }
 
   searchFromModal(): void {

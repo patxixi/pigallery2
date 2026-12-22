@@ -350,6 +350,7 @@ The shared context (`ExtensionClientContext`), the same for every module and ele
 | `navigate(path)` | Opens a page of the app, e.g. `navigate('/search/' + encodeURIComponent(query))`: a path that starts with `/`, without the app's base url. Any other url is rejected. |
 | `toast.success/info/warning/error(text)` | Shows a message in the corner of the app, like the app's own ones. |
 | `events.search.autoComplete` | `before`/`after` hooks around the suggestions of the search box, like `extension.events` on the server. See [Suggesting your search term](#suggesting-your-search-term). |
+| `search.addButton()` | A button of the search bar that searches the typed text your way. See [A button in the search bar](#a-button-in-the-search-bar). |
 
 `api` is a convenience, not a sandbox: your module runs in the app with the rights of the user. Check every request on the server,
 with the route's `minRole` and `extension.gallery` for media.
@@ -1081,6 +1082,21 @@ export default class Start implements ExtensionModule {
   the text, so the user can type on.
 - It runs on every key press and the suggestions wait for it: answer fast. An error drops the suggestions and is logged in the browser console.
 - Only the search box has it, not the query builder.
+
+#### A button in the search bar
+
+A search that people use often can get its own button, right of the search button of the search bar (also on the timeline).
+It searches the typed text your way, from a client module:
+
+```ts
+context.search.addButton({
+  title: {en: 'Search similar photos', de: 'Ähnliche Fotos suchen'},
+  svgIcon: {items: '<path d="..."/>'},
+  query: (text) => `similar:(${text})`  // the typed text, trimmed; the field then shows this search
+});
+```
+
+The button does nothing while the field is empty.
 
 #### Ranking a search: `relevance`
 
