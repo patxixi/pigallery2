@@ -27,6 +27,28 @@ the About page (menu ☰ → About) says that it is a modified version, and its 
 | **OIDC** | New setting `Users.oidc.idTokenSignedResponseAlg` to force the ID token algorithm (OpenCloud/LibreGraph Connect advertises RS256 but signs with PS256), upstream #1197. |
 | **Translations** | French for all of the above. |
 
+### Extensions used with this fork
+
+The gallery of this fork also runs four extensions of the PiGallery2 4.0 extension API. They use the selection bar of the fork
+(`placements.selection`), so they need this fork for their bulk actions. Their code is not published yet: it is kept in
+the maintainer's deployment repository for now ([extensions code][extensions-code]).
+
+| Extension | What it does for the user |
+|---|---|
+| **Content search** | Finds photos by what they show, typed in French, e.g. `contenu:(une tortue)` (a turtle) or `contenu:(enfants à la plage)`, alone or combined with any other search (`contenu:(plage) and person:…`), best matches first. |
+| **Tags** (with favourites and albums) | Adds and removes tags on a photo or a whole selection; a star marks the favourites (album "⭐ Favoris"); the album button puts the selection into an album by its name, creating it if needed. The tags are written next to each photo in an `.xmp` file by a separate service, so they survive reindexing. |
+| **Trash** | Removes photos or whole folders from the gallery at once; a separate service moves them to a trash folder of the storage, kept 30 days before they are deleted. |
+| **Indexing** | Reindexes the folders that the server's own scripts changed (new photos, corrected dates), without stopping the gallery. |
+
+**Content search and the official "Smart search" extension.** PiGallery2 4.0 has an official AI search extension, *Smart search*, made for its
+Debian Docker image. The content search of this fork instead asks a small search service that runs on the same server, next to a native
+installation: CLIP ViT-B/32 (ONNX, int8) on the gallery's 320 px thumbnails, French queries translated offline to English first,
+under a 420 MB memory limit on one CPU. No photo and no query leaves the server. The extension replaces the term with the paths that the service
+found (`SearchManager.prepareQuery`), so it works in albums and sharings too, and ranks the search page by relevance.
+
+<!-- the one link to change when the extensions are published -->
+[extensions-code]: #extensions-used-with-this-fork
+
 ---
 
 # PiGallery2
