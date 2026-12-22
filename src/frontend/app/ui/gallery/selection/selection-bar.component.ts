@@ -1,4 +1,4 @@
-import {Component, DestroyRef, ElementRef, OnDestroy, OnInit, computed, inject, input, output} from '@angular/core';
+import {Component, DestroyRef, ElementRef, OnDestroy, OnInit, computed, effect, inject, input, output, untracked} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {NavigationStart, Router} from '@angular/router';
 import {filter} from 'rxjs';
@@ -37,7 +37,7 @@ interface SelectionActionRow {
   templateUrl: './selection-bar.component.html',
   styleUrl: './selection-bar.component.css',
   imports: [NgIconComponent, ActionIconComponent],
-  host: {'(document:keydown.escape)': 'cancel()'}
+  host: {'(document:keydown.escape)': 'cancel()', '(window:popstate)': 'onPopState()'}
 })
 export class SelectionBarComponent implements OnInit, OnDestroy {
   readonly selection = inject(SelectionService);
@@ -76,6 +76,48 @@ export class SelectionBarComponent implements OnInit, OnDestroy {
 
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+  // the selection mode has its own history entry, so the back key (Android) leaves it first, see onPopState()
+  private historyEntry = false;
+  private leavingPage = false;
+
+  constructor() {
+    effect(() => {
+      const active = this.selection.active();
+      untracked(() => active ? this.pushHistoryEntry() : this.dropHistoryEntry());
+    });
+  }
+
+  private static readonly HISTORY_MARK = 'pgSelection';
+
+  private pushHistoryEntry(): void {
+    if (this.historyEntry || !this.host.nativeElement.isConnected) {
+      return;
+    }
+    this.historyEntry = true;
+    this.leavingPage = false;
+    // the same page: the router does not navigate when back comes to the entry below
+    history.pushState({...(history.state as object | null), [SelectionBarComponent.HISTORY_MARK]: true}, '', location.href);
+  }
+
+  /** The mode was left otherwise (✕, Escape, an action): its history entry goes too, unless another page opens. */
+  private dropHistoryEntry(): void {
+    if (!this.historyEntry) {
+      return;
+    }
+    this.historyEntry = false;
+    if (!this.leavingPage && (history.state as Record<string, unknown> | null)?.[SelectionBarComponent.HISTORY_MARK]) {
+      history.back();
+    }
+  }
+
+  /** Back (Android key, browser) in the selection mode: it leaves the mode and stays on the page. */
+  onPopState(): void {
+    if (this.historyEntry && !(history.state as Record<string, unknown> | null)?.[SelectionBarComponent.HISTORY_MARK]) {
+      this.historyEntry = false;
+      this.selection.stop();
+      this.share.ready.set(null);
+    }
+  }
 
   ngOnInit(): void {
     this.dragSelect.attach();
@@ -83,6 +125,7 @@ export class SelectionBarComponent implements OnInit, OnDestroy {
     this.router.events.pipe(filter((e): e is NavigationStart => e instanceof NavigationStart), takeUntilDestroyed(this.destroyRef))
       .subscribe(e => {
         if (SelectionBarComponent.page(e.url) !== SelectionBarComponent.page(this.router.url)) {
+          this.leavingPage = true;
           this.cancel();
         }
       });
