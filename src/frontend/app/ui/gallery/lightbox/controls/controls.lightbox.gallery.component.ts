@@ -505,15 +505,17 @@ export class ControlsLightboxComponent implements OnDestroy {
       return false;
     }
     if ($event.isFinal) {
-      this.dismissEndedAt = Date.now();
-      this.dismissEnd.emit($event.deltaY > this.photoFrameDim().height * ControlsLightboxComponent.DISMISS_DISTANCE);
+      const close = $event.deltaY > this.photoFrameDim().height * ControlsLightboxComponent.DISMISS_DISTANCE;
+      // a long pull down that is also fast closes here only: the swipe that follows would close a second time (one more back)
+      this.dismissEndedAt = close ? 0 : Date.now();
+      this.dismissEnd.emit(close);
     } else {
       this.dismissMove.emit(Math.max(0, $event.deltaY));
     }
     return true;
   }
 
-  /** A fast flick down: it closes also when the pull down was short. The gesture ends its pan first. */
+  /** A fast flick down: it closes also when the pull down was too short to close. The gesture ends its pan first. */
   onSwipeDown(): void {
     if (this.zoom() === 1 && Date.now() - this.dismissEndedAt < 100) {
       this.closed.emit();
