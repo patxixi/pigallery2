@@ -13,11 +13,19 @@ import {ContentLoaderService} from '../ui/gallery/contentLoader.service';
  */
 export interface LightboxHistoryState {
   lightboxClosesWithBack?: boolean;
+  /**
+   * The load of the app that set lightboxClosesWithBack: after a reload, the entry before the media may be any page
+   * (e.g. the settings, if the media was opened from a link there), so closing goes back only in the same load.
+   */
+  lightboxPageLoad?: string;
   lightboxRevealsInGrid?: boolean;
 }
 
 @Injectable({providedIn: 'root'})
 export class QueryService {
+  /** Tells this load of the app from the earlier ones, see LightboxHistoryState.lightboxPageLoad. */
+  public static readonly PAGE_LOAD = Date.now().toString(36) + Math.random().toString(36).slice(2);
+
   private shareService = inject(ShareService);
   private galleryService = inject(ContentLoaderService);
   private location = inject(Location);
@@ -62,14 +70,19 @@ export class QueryService {
    * false when the grid is not the page under it (the map), so the page does not scroll behind it.
    */
   getLightboxLink(media: MediaDTO, revealInGrid = true): { queryParams: Record<string, string>, state: LightboxHistoryState } {
-    return {queryParams: this.getParams({media}), state: {lightboxClosesWithBack: true, lightboxRevealsInGrid: revealInGrid}};
+    return {
+      queryParams: this.getParams({media}),
+      state: {lightboxClosesWithBack: true, lightboxPageLoad: QueryService.PAGE_LOAD, lightboxRevealsInGrid: revealInGrid}
+    };
   }
 
   /**
-   * The shown media was opened with getLightboxLink(): closing the lightbox goes back.
+   * The shown media was opened with getLightboxLink() in this load of the app: the history entry before it is the page
+   * it was opened from, so closing the lightbox goes back.
    */
   lightboxClosesWithBack(): boolean {
-    return !!(this.location.getState() as LightboxHistoryState | null)?.lightboxClosesWithBack;
+    const state = this.location.getState() as LightboxHistoryState | null;
+    return !!state?.lightboxClosesWithBack && state.lightboxPageLoad === QueryService.PAGE_LOAD;
   }
 
   /**
@@ -83,7 +96,10 @@ export class QueryService {
    * The history state for a navigation that replaces the URL of the shown media: keeps the state of getLightboxLink().
    */
   keepLightboxState(): LightboxHistoryState {
-    return {lightboxClosesWithBack: this.lightboxClosesWithBack(), lightboxRevealsInGrid: this.lightboxRevealsInGrid()};
+    return {
+      lightboxClosesWithBack: this.lightboxClosesWithBack(), lightboxPageLoad: QueryService.PAGE_LOAD,
+      lightboxRevealsInGrid: this.lightboxRevealsInGrid()
+    };
   }
 
   getParamsForDirs(directory: ParentDirectoryDTO | SubDirectoryDTO): Record<string, unknown> {

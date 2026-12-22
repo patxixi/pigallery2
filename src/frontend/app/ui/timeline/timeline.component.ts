@@ -137,6 +137,8 @@ export class TimelineComponent implements OnInit, OnDestroy {
   private navigationSubscription: Subscription | null = null;
   // the ?q= of the shown timeline
   private shownQuery: string | null = null;
+  // the photo of the URL whose month was looked up, see goToMonthOf()
+  private lookedUp: string | null = null;
 
   constructor() {
     const locale = inject(LOCALE_ID);
@@ -531,6 +533,7 @@ export class TimelineComponent implements OnInit, OnDestroy {
     }
     const index = media.findIndex(m => SelectionService.path(m) === path);
     if (index === -1) {
+      this.goToMonthOf(path);
       return;
     }
     const loaded = this.months.filter(m => m.loaded);
@@ -545,6 +548,25 @@ export class TimelineComponent implements OnInit, OnDestroy {
         this.load(neighbour);
       }
     }
+  }
+
+  /**
+   * A photo of the URL that is in no loaded month (a link, a reload): the timeline goes to its month, which loads it,
+   * and the lightbox (waiting for it) opens. Once per photo.
+   */
+  private goToMonthOf(path: string): void {
+    if (this.lookedUp === path || !this.months.length) {
+      return;
+    }
+    this.lookedUp = path;
+    this.timelineService.getMonthOf(path).then((month): void => {
+      const m = month ? this.months.find(x => x.month === month) : undefined;
+      if (!m || this.photoParam() !== path) {
+        return;
+      }
+      TimelineComponent.jumpTo(this.containerTop() + m.top);
+      this.update();
+    }).catch(console.error);
   }
 
   // --- scrubber -----------------------------------------------------------

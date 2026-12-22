@@ -32,7 +32,7 @@ describe('QueryService', () => {
     location.go('/gallery/?p=photo.jpg', '', link.state);
     expect(service.lightboxClosesWithBack()).toBe(true);
     expect(service.lightboxRevealsInGrid()).toBe(true);
-    expect(service.keepLightboxState()).toEqual({lightboxClosesWithBack: true, lightboxRevealsInGrid: true});
+    expect(service.keepLightboxState()).toEqual({lightboxClosesWithBack: true, lightboxPageLoad: QueryService.PAGE_LOAD, lightboxRevealsInGrid: true});
   });
 
   // the map is the page under the photo: the grid behind it does not scroll to the photo
@@ -40,13 +40,19 @@ describe('QueryService', () => {
     location.go('/gallery/?p=photo.jpg', '', service.getLightboxLink(media, false).state);
     expect(service.lightboxClosesWithBack()).toBe(true);
     expect(service.lightboxRevealsInGrid()).toBe(false);
-    expect(service.keepLightboxState()).toEqual({lightboxClosesWithBack: true, lightboxRevealsInGrid: false});
+    expect(service.keepLightboxState()).toEqual({lightboxClosesWithBack: true, lightboxPageLoad: QueryService.PAGE_LOAD, lightboxRevealsInGrid: false});
   });
 
   it('should not close the lightbox with back when it was opened from somewhere else (e.g. a link)', () => {
     location.go('/gallery/?p=photo.jpg');
     expect(service.lightboxClosesWithBack()).toBe(false);
     expect(service.lightboxRevealsInGrid()).toBe(true);
-    expect(service.keepLightboxState()).toEqual({lightboxClosesWithBack: false, lightboxRevealsInGrid: true});
+    expect(service.keepLightboxState()).toEqual({lightboxClosesWithBack: false, lightboxPageLoad: QueryService.PAGE_LOAD, lightboxRevealsInGrid: true});
+  });
+
+  // after a reload, the entry before the photo may be any page (e.g. the settings): closing must not go back to it
+  it('should not close the lightbox with back after a reload of the app', () => {
+    location.go('/timeline?p=dir/photo.jpg', '', {...service.getLightboxLink(media).state, lightboxPageLoad: 'an earlier load'});
+    expect(service.lightboxClosesWithBack()).toBe(false);
   });
 });

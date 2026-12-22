@@ -9151,6 +9151,18 @@
         <source>This gallery runs a modified version of PiGallery2, the fork <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;fork.url&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ fork.name }}"/><x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, not the official release. Report its bugs to the fork, not to PiGallery2.</source>
         <target>This gallery runs a modified version of PiGallery2, the fork <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;fork.url&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ fork.name }}"/><x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, not the official release. Report its bugs to the fork, not to PiGallery2.</target>
       </trans-unit>
+      <trans-unit id="1468790051352287467" datatype="html">
+        <source>This browser can&apos;t share files. Download the photo instead.</source>
+        <target>This browser can&apos;t share files. Download the photo instead.</target>
+      </trans-unit>
+      <trans-unit id="3705724167846833449" datatype="html">
+        <source>This browser can&apos;t share these files.</source>
+        <target>This browser can&apos;t share these files.</target>
+      </trans-unit>
+      <trans-unit id="6826120359866064462" datatype="html">
+        <source>Sharing needs a secure connection: open the gallery with its https address.</source>
+        <target>Sharing needs a secure connection: open the gallery with its https address.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

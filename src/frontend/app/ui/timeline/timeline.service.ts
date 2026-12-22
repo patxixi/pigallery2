@@ -110,4 +110,17 @@ export class TimelineService {
     }
     return this.months.get(key)!;
   }
+
+  /**
+   * The month ('YYYY-MM') of a media by its path, from the listing of its folder; null if it is not there.
+   * For a photo opened by a link (or a reload) whose month is not loaded yet.
+   */
+  public async getMonthOf(mediaPath: string): Promise<string | null> {
+    const i = mediaPath.lastIndexOf('/');
+    const dir = i < 0 ? '' : mediaPath.substring(0, i);
+    const name = mediaPath.substring(i + 1);
+    const cw = await this.networkService.getJson<PackedContentWrapperWithError>('/gallery/content/' + encodeURIComponent(dir));
+    const media = ContentWrapperUtils.unpack(cw)?.directory?.media?.find(m => m.name === name);
+    return media ? TimelineService.dayKey(media).substring(0, 7) : null;
+  }
 }

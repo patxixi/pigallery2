@@ -7,7 +7,7 @@ import {MediaIcon} from '../MediaIcon';
 import {jpegWithoutGps, toJpeg} from './strip-gps';
 
 /**
- * Shares original photos through the share menu of the phone (or downloads them without one), without their location:
+ * Shares original photos through the share menu of the phone, without their location:
  * JPEG files lose their GPS data and XMP without re-encoding, the other formats are re-encoded to JPEG.
  * Videos are left out: their location can't be removed in the browser.
  */
@@ -57,13 +57,13 @@ export class MediaShareService {
 
   /**
    * Shares one photo as a JPEG made from the preview the lightbox shows (already loaded, readable everywhere, HEIC included,
-   * light, and without any metadata), or saves it without a share menu.
+   * light, and without any metadata).
    * @param url - the preview of the photo
-   * @returns true once it was shared or saved
+   * @returns true once it was shared
    */
   public async sharePreview(media: MediaDTO, url: string): Promise<boolean> {
     this.ready.set(null);
-    if (!MediaDTOUtils.isPhoto(media) || this.progress() !== null) {
+    if (!MediaDTOUtils.isPhoto(media) || this.progress() !== null || !this.canShareFiles()) {
       return false;
     }
     let file: File;
@@ -80,12 +80,22 @@ export class MediaShareService {
     } finally {
       this.progress.set(null);
     }
-    if (navigator.canShare?.({files: [file]})) {
-      this.ready.set([file]);
-      return this.sendReady();
+    return this.offer([file]);
+  }
+
+  /**
+   * The share menu needs a secure page (https) and a browser that shares files. Without it, sharing says why instead of
+   * downloading the photos: a share gesture must not save files on the device (the lightbox menu has Download for that).
+   * @returns true if the share menu can open
+   */
+  private canShareFiles(): boolean {
+    if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+      return true;
     }
-    MediaShareService.save([file]);
-    return true;
+    this.notification.warning(window.isSecureContext ?
+      $localize`This browser can't share files. Download the photo instead.` :
+      $localize`Sharing needs a secure connection: open the gallery with its https address.`);
+    return false;
   }
 
   /** Photos only: videos can't be shared without their location. */
@@ -94,8 +104,8 @@ export class MediaShareService {
   }
 
   /**
-   * Downloads the photos without location and opens the share menu with them (or saves them, without file sharing).
-   * @returns true once they were shared or saved; false if nothing was (no photo, an error, the menu was cancelled or needs a second tap)
+   * Downloads the photos without location and opens the share menu with them.
+   * @returns true once they were shared; false if not (no photo, no share menu, an error, the menu was cancelled or needs a second tap)
    */
   public async share(media: MediaDTO[]): Promise<boolean> {
     this.ready.set(null);
@@ -104,7 +114,7 @@ export class MediaShareService {
     if (videos > 0) {
       this.notification.warning($localize`${videos}:COUNT: video(s) not shared: their location can't be removed here. Use a sharing link for videos.`);
     }
-    if (photos.length === 0 || this.progress() !== null) {
+    if (photos.length === 0 || this.progress() !== null || !this.canShareFiles()) {
       return false;
     }
     const files: File[] = [];
@@ -126,12 +136,16 @@ export class MediaShareService {
     } finally {
       this.progress.set(null);
     }
-    if (navigator.canShare?.({files})) {
-      this.ready.set(files);
-      return this.sendReady();
+    return this.offer(files);
+  }
+
+  private offer(files: File[]): Promise<boolean> {
+    if (!navigator.canShare({files})) {
+      this.notification.warning($localize`This browser can't share these files.`);
+      return Promise.resolve(false);
     }
-    MediaShareService.save(files);
-    return true;
+    this.ready.set(files);
+    return this.sendReady();
   }
 
   /**
@@ -155,20 +169,6 @@ export class MediaShareService {
         this.notification.error($localize`Sharing failed: ${errorMessage(e)}:message:`);
       }
       return false;
-    }
-  }
-
-  private static save(files: File[]): void {
-    for (const f of files) {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(f);
-      a.download = f.name;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        URL.revokeObjectURL(a.href);
-        a.remove();
-      }, 60000);
     }
   }
 }
