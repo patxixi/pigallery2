@@ -328,6 +328,14 @@ describe('ControlsLightboxComponent', () => {
       expect(ends).toEqual([true]);
     });
 
+    it('should close only once on a long and fast pull down', () => {
+      component.pan({deltaX: 0, deltaY: 300, isFinal: true});
+      // the swipe of the same gesture comes after its pan
+      component.onSwipeDown();
+      expect(ends).toEqual([true]);
+      expect(closed).not.toHaveBeenCalled();
+    });
+
     it('should spring back from a short pull down, and close on a flick down', () => {
       component.pan({deltaX: 0, deltaY: 50, isFinal: false});
       component.pan({deltaX: 0, deltaY: 100, isFinal: true});
