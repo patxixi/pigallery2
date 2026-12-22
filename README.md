@@ -1,3 +1,33 @@
+# PiGallery2 — `v4-redesign` fork
+
+This is a fork of [bpatrik/pigallery2](https://github.com/bpatrik/pigallery2), maintained for an online photo
+gallery running next to [OpenCloud](https://opencloud.eu/) on very small VPSs (1 vCPU, 1 GB RAM, photos read
+from an S3 bucket through rclone). The branch `v4-redesign` is the upstream release **4.0.0** with a small set of
+commits on top: the port of the fork's [`vps-redesign` branch](https://github.com/patxixi/pigallery2/blob/vps-redesign/README.md)
+(3.x) to 4.0. The 3.x production build is kept as the release
+[`vps-redesign-2026.11-prod`](https://github.com/patxixi/pigallery2/releases/tag/vps-redesign-2026.11-prod) (rollback point).
+
+For everything else (features, installation, configuration, documentation), see the
+[upstream README](https://github.com/bpatrik/pigallery2#readme) and the
+[upstream documentation](https://bpatrik.github.io/pigallery2/). Report the bugs of this build to this fork, not upstream:
+the About page (menu ☰ → About) says that it is a modified version, and its "Copy for a bug report" names the fork.
+
+### Changes compared to PiGallery2 4.0.0
+
+| Area | Change |
+|---|---|
+| **Timeline** | A "Timeline" page: every photo, newest first, grouped by month and day, loaded month by month, with a year scrubber. It can be the start page (navbar link type `timeline`); a search filters it (`/timeline?q=…`), a face opens the timeline of the person; a photo opens at once and closing it (or back) returns to the same place, also after a reload. Server side: `/api/timeline` counts the media per day, optionally for a search. |
+| **Selection** | A long press on a tile (grid or timeline; the Select button with a mouse) starts a selection mode: tap, drag across tiles, "All" (photos, videos and folders). Its bar shares the photos (originals, GPS and XMP stripped without re-encoding, through the share menu of the phone) and runs the media actions of extensions on the whole selection: new placement `placements.selection` of the 4.0 extension API (documented in `docs/development/extensions/reference.md`), one popup and one request for all; a selected folder stands for the media of its whole tree that the user may see and that match the action's `when` (at most 20,000 media per click). |
+| **Lightbox** | Pull down to close, the photo following the finger (phone gesture); swipe up shares the photo (a JPEG of the preview, without metadata) instead of closing it. |
+| **Back key** | In the gallery, the back key (Android, browser) goes up to the parent folder, like a file manager, also for a folder reached from the timeline, a link or after a reload; it leaves the selection mode first. |
+| **About** | A "Modified version" card for everyone, with the links to this fork; admins also see the branch it was built from (`buildBranch` in the release's `package.json`, `PG2_BUILD_BRANCH` for a detached checkout). |
+| **Faces** | Better portrait of each person: the largest usable face, or the one forced in an optional `person-samples.json` of the database folder (`{"name": "dir/photo.jpg"}`). |
+| **Photos** | Optional memory budget for decoding a photo (`Media.Photo.maxDecodeMemory`): on a 1 GB server, a huge panorama is not decoded instead of taking the server down. |
+| **OIDC** | New setting `Users.oidc.idTokenSignedResponseAlg` to force the ID token algorithm (OpenCloud/LibreGraph Connect advertises RS256 but signs with PS256), upstream #1197. |
+| **Translations** | French for all of the above. |
+
+---
+
 # PiGallery2
 ![GitHub package.json version](https://img.shields.io/github/package-json/v/bpatrik/pigallery2)
 [![Coverage Status](https://coveralls.io/repos/github/bpatrik/pigallery2/badge.svg?branch=master)](https://coveralls.io/github/bpatrik/pigallery2?branch=master)

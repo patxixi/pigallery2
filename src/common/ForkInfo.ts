@@ -6,6 +6,6 @@ export const ForkInfo = {
   name: 'patxixi/pigallery2',
   url: 'https://github.com/patxixi/pigallery2',
   // the README of the fork lists its changes compared to the official version
-  changesUrl: 'https://github.com/patxixi/pigallery2/blob/vps-redesign/README.md#changes-compared-to-upstream-master',
+  changesUrl: 'https://github.com/patxixi/pigallery2/blob/v4-redesign/README.md#changes-compared-to-pigallery2-400',
   commitUrl: (hash: string): string => 'https://github.com/patxixi/pigallery2/commit/' + hash,
 } as const;
