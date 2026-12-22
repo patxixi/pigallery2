@@ -301,9 +301,14 @@ export class GalleryLightboxComponent implements OnDestroy {
       this.piTitleService.setLastNonMedia();
       return;
     }
-    // opened from a link: the folder replaces the photo, for the same reason
+    // opened from a link, or before a reload: the page of the photo (the folder, the search, the timeline with its filter)
+    // replaces it, for the same reason; going back could leave the gallery (e.g. to the settings)
     this.router
-      .navigate([], {queryParams: this.queryService.getParams(), replaceUrl: true})
+      .navigate([], {
+        queryParams: {[QueryParams.gallery.photo]: null, [QueryParams.gallery.lightbox.playback]: null},
+        queryParamsHandling: 'merge',
+        replaceUrl: true
+      })
       .then(() => {
         this.piTitleService.setLastNonMedia();
       })

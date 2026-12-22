@@ -3,7 +3,7 @@ import {Location} from '@angular/common';
 import {NavigationEnd, Router, UrlTree} from '@angular/router';
 import {filter} from 'rxjs';
 import {QueryParams} from '../../../../common/QueryParams';
-import {LightboxHistoryState} from '../../model/query.service';
+import {LightboxHistoryState, QueryService} from '../../model/query.service';
 
 /** Where the current history entry is. */
 interface Place {
@@ -63,7 +63,7 @@ export class GalleryBackService {
     }
     const state = (this.location.getState() ?? {}) as Record<string, unknown> & LightboxHistoryState;
     // a photo opened from its grid closes back to it (QueryService.getLightboxLink)
-    if (state[GalleryBackService.MARK] || (photo && state.lightboxClosesWithBack)) {
+    if (state[GalleryBackService.MARK] || (photo && state.lightboxClosesWithBack && state.lightboxPageLoad === QueryService.PAGE_LOAD)) {
       this.current.fine = true;
       return;
     }
@@ -90,6 +90,7 @@ export class GalleryBackService {
       if (photo) {
         // closing the photo goes back to its folder instead of adding it again (back would open the photo again)
         marked.lightboxClosesWithBack = true;
+        marked.lightboxPageLoad = QueryService.PAGE_LOAD;
       }
       this.location.go(url, '', marked);
     }

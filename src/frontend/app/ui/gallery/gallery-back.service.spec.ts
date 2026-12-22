@@ -3,7 +3,7 @@ import {Location} from '@angular/common';
 import {SpyLocation} from '@angular/common/testing';
 import {NavigationEnd, provideRouter, Router} from '@angular/router';
 import {GalleryBackService} from './gallery-back.service';
-import {LightboxHistoryState} from '../../model/query.service';
+import {LightboxHistoryState, QueryService} from '../../model/query.service';
 
 describe('GalleryBackService', () => {
   let service: GalleryBackService;
@@ -29,7 +29,10 @@ describe('GalleryBackService', () => {
     const spy = location as unknown as { _history: { path: string }[], _historyIndex: number };
     return spy._history.slice(0, spy._historyIndex + 1).map(e => e.path);
   };
-  const closesWithBack = (): boolean => !!(location.getState() as LightboxHistoryState | null)?.lightboxClosesWithBack;
+  const closesWithBack = (): boolean => {
+    const state = location.getState() as LightboxHistoryState | null;
+    return !!state?.lightboxClosesWithBack && state.lightboxPageLoad === QueryService.PAGE_LOAD;
+  };
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -72,8 +75,8 @@ describe('GalleryBackService', () => {
 
   it('should leave a photo opened from its grid to the lightbox, also after next and previous', () => {
     navigate('/gallery/2015');
-    navigate('/gallery/2015?p=a.jpg', 'push', {lightboxClosesWithBack: true});
-    navigate('/gallery/2015?p=b.jpg', 'replace', {lightboxClosesWithBack: true});
+    navigate('/gallery/2015?p=a.jpg', 'push', {lightboxClosesWithBack: true, lightboxPageLoad: QueryService.PAGE_LOAD});
+    navigate('/gallery/2015?p=b.jpg', 'replace', {lightboxClosesWithBack: true, lightboxPageLoad: QueryService.PAGE_LOAD});
     expect(history().slice(-2)).toEqual(['/gallery/2015', '/gallery/2015?p=b.jpg']);
     expect(closesWithBack()).toBe(true);
   });
