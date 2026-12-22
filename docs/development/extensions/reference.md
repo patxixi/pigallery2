@@ -248,7 +248,8 @@ and `invalidateDirectory` and `after` work the same. The popup opens once for th
 (it then asks to confirm, with the number of media). A form shows its `customFields` but not its `fields` (they are the metadata of one media),
 so the handler gets no `data.fields` from there. An element gets all the media in `environment.items` and the folders in `environment.directories`.
 A selected folder stands for all the media of its tree (with its subfolders) that the user may see: the server adds those that match `when`
-and calls the handler for each of them too. One click runs on at most 20000 media; beyond, the request fails and nothing runs.
+and calls the handler for each of them too, with the folder in `selectedDirectory` (e.g. to move a whole folder at once, with its files that are no media).
+One click runs on at most 20000 media; beyond, the request fails and nothing runs.
 The selection bar needs `action`: an indicator can't be put there.
 
 ### When a button shows: `when`

@@ -868,6 +868,12 @@ export interface MediaActionArgs<D = UIFormData> {
   session: ExtensionSession;
   /** Writes through it only touch media the user may see, see {@link IExtensionMediaRepository}. */
   repository: IExtensionMediaRepository;
+  /**
+   * From the selection bar (`placements.selection`) only: the selected folder this media was added for (a folder stands for
+   * the media of its whole tree), relative to the media folder; undefined for a media that was selected itself.
+   * E.g. to move a whole folder at once, with the files of it that are no media.
+   */
+  selectedDirectory?: string;
 }
 
 /**

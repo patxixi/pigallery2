@@ -67,6 +67,8 @@ export class UIRoutes {
             mediaList.push(...await gallery.getMediaList(session, chunk));
           }
           const ids = new Set(mediaList.map(m => m.id));
+          // the selected folder of each media added for one
+          const fromDirectory = new Map<number, string>();
           for (const dir of directories) {
             const below = await gallery.getMediaBelow(session, dir, UIRoutes.SELECTION_LIMIT - mediaList.length);
             if (mediaList.length + below.length > UIRoutes.SELECTION_LIMIT) {
@@ -76,6 +78,7 @@ export class UIRoutes {
               if (!ids.has(m.id) && ExtensionActionUtils.matchesWhen(selection?.when, m, context.user.role)) {
                 ids.add(m.id);
                 mediaList.push(m);
+                fromDirectory.set(m.id, dir);
               }
             }
           }
@@ -84,7 +87,7 @@ export class UIRoutes {
           try {
             for (const media of mediaList) {
               done.push(media);
-              await handler({media, data: body.data ?? {}, user: context.user, session, repository});
+              await handler({media, data: body.data ?? {}, user: context.user, session, repository, selectedDirectory: fromDirectory.get(media.id)});
             }
           } finally {
             // once per folder: writes through the repository, and the folders of the handled media if asked

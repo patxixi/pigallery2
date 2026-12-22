@@ -146,7 +146,11 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     ext.ui.addAction(action('in-selection', {
       placements: {selection: {}},
       when: {minRole: UserRoles.LimitedGuest},
-      action: {invalidateDirectory: false, handler: ({media, session}) => actionCalls.push(session.user.name + ': ' + media.directory.name + '/' + media.name)}
+      action: {
+        invalidateDirectory: false,
+        handler: ({media, session, selectedDirectory}) => actionCalls.push(session.user.name + ': ' + media.directory.name + '/' + media.name +
+          (selectedDirectory !== undefined ? ' (from ' + selectedDirectory + ')' : ''))
+      }
     }));
     ext.ui.addAction(action('selected-videos', {
       placements: {selection: {}},
@@ -586,12 +590,13 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     describe('with directories (selection bar)', () => {
       const runSelection = (user: TestUser, id: string, items: string[], directories: unknown) =>
         post(user, '/ui/action/' + id, {items, directories, data: {}});
-      const names = (): string[] => actionCalls.map(c => c.substring(c.lastIndexOf('/') + 1)).sort();
+      const names = (): string[] => actionCalls.map(c => c.replace(/ \(from .*\)$/, '')).map(c => c.substring(c.lastIndexOf('/') + 1)).sort();
 
       it('should add the media of the whole tree of each directory, once each', async () => {
         const res = await runSelection(admin, 'in-selection', [SHARED_DIR + '/shared.jpg'], [SHARED_DIR, HIDDEN_DIR]);
         expect(res.status).to.equal(200);
-        expect(actionCalls).to.deep.equal(['test-admin: ' + SHARED_DIR + '/shared.jpg', 'test-admin: ' + HIDDEN_DIR + '/Portrait.jpg']);
+        // a media selected itself and through its folder runs once, as selected itself
+        expect(actionCalls).to.deep.equal(['test-admin: ' + SHARED_DIR + '/shared.jpg', 'test-admin: ' + HIDDEN_DIR + '/Portrait.jpg (from ' + HIDDEN_DIR + ')']);
         actionCalls.length = 0;
         // the start page: everything
         expect((await runSelection(admin, 'in-selection', [], [''])).status).to.equal(200);
@@ -607,7 +612,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         // the guest of a sharing only opens its folder
         expect((await runSelection(sharingGuest, 'in-selection', [], [''])).status).to.equal(404);
         expect((await runSelection(sharingGuest, 'in-selection', [], [SHARED_DIR])).status).to.equal(200);
-        expect(actionCalls).to.deep.equal(['Guest: ' + SHARED_DIR + '/shared.jpg']);
+        expect(actionCalls).to.deep.equal(['Guest: ' + SHARED_DIR + '/shared.jpg (from ' + SHARED_DIR + ')']);
       });
 
       it('should keep only the media of the directories that match when', async () => {
